@@ -1,5 +1,5 @@
 {
-  "name": "operacao-almoxarifado-slmb",
+  "name": "operacaoalmox",
   "main": "cloudflare/worker.mjs",
   "compatibility_date": "2026-12-13",
   "workers_dev": true,
