@@ -48,7 +48,7 @@
 @media(max-width:700px){#overlay .modal{max-height:calc(100dvh - 22px)}#overlay.inspect .modal{max-height:64dvh}.check-data{font-size:.77rem}}
 html,body{overscroll-behavior:none}
 #intro-art,.intro-preview #scene{
-  position:absolute;inset:50% 0 auto auto;width:min(76vw,166.67vh);height:min(45.6vw,100vh);aspect-ratio:5/3;
+  position:absolute;inset:50% 0 auto auto;width:min(80vw,166.67vh);height:min(48vw,100vh);aspect-ratio:5/3;
   transform:translateY(-50%);
 }
 .intro-preview{background:#091517}
@@ -99,7 +99,7 @@ html,body{overscroll-behavior:none}
   #notice{bottom:calc(var(--touch-bottom) + var(--touch-size) * 2 + 64px);max-width:min(86vw,360px)}
 }
 @media(max-width:700px) and (orientation:portrait){
-  #screen{--intro-image-height:clamp(145px,60vw,320px)}
+  #screen{--intro-image-height:clamp(145px,65vw,340px)}
   .intro-preview #intro-art,.intro-preview #scene{inset:0 0 auto;width:100%;height:var(--intro-image-height);transform:none;}
   #overlay.intro{
     place-items:start center;
@@ -159,7 +159,7 @@ html,body{overscroll-behavior:none}
 .finale-stats dt{font-size:clamp(.62rem,1.35vw,.83rem);line-height:1.12;color:#e8efeb}
 .finale-stats dd{margin:0;color:#ffd887;font:750 clamp(1rem,2.5vw,1.66rem)/1 ui-monospace,monospace}
 .finale-stats:has(> div:only-child){grid-template-columns:minmax(110px,190px)}
-.finale-actions{display:flex;justify-content:center;animation:finale-rise .68s 2.5s ease-out both}
+.finale-actions{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;animation:finale-rise .68s 2.5s ease-out both}
 .finale-actions button{min-height:40px;padding:.42rem .86rem;border:1px solid #ffd887a6;background:#161e22b0;color:#fff0d0}
 .finale-actions button:hover,.finale-actions button:focus-visible{background:#f8c75e;color:#212017}
 .finale-sparks{position:absolute;inset:0;z-index:-1;pointer-events:none}
@@ -189,7 +189,7 @@ html,body{overscroll-behavior:none}
 </head>
 <body>
 <main id="screen" class="intro-preview" aria-label="Simulador Operação Almoxarifado">
-<img id="intro-art" alt="" src="maquete-abertura.webp" fetchpriority="high">
+<img id="intro-art" alt="" src="maquete-abertura.webp?v=2" fetchpriority="high">
 <canvas id="scene" aria-label="Cenário 3D do Almoxarifado SLMB"></canvas>
 <div id="finale-portraits" aria-hidden="true" hidden></div>
 <div id="hud" hidden>
@@ -3155,9 +3155,9 @@ function showResults(){
   showModal('complete','Resultado da operação','<div class="finale-sparks" aria-hidden="true">'+makeFinaleSparks()+'</div>'+
     '<header class="finale-heading">'+designation+'<h2>Parabéns pela <strong>produção!</strong></h2></header>'+
     '<div class="finale-results"><div class="finale-time"><span>Tempo final</span><strong>'+clockText()+'</strong></div>'+
-    '<dl class="finale-stats">'+rows+'</dl><div class="finale-actions"><button id="again">Reiniciar o jogo</button> <button id="sound-toggle" class="quiet"></button></div></div>');
-  bindSoundToggle();
-  $('again').onclick=()=>kickoff();
+    '<dl class="finale-stats">'+rows+'</dl><div class="finale-actions"><button id="again">Reiniciar o jogo</button> <button id="main-menu" class="quiet">Menu principal</button></div></div>');
+  $('again').onclick=kickoff;
+  $('main-menu').onclick=returnToMainMenu;
 }
 
 function finaleCamera(now,portrait){
@@ -3497,7 +3497,35 @@ function closeModal(){
   $('overlay').hidden=true;
   $('hud').hidden=false;
 }
+const mainMenuContent=document.createDocumentFragment();
+function returnToMainMenu(){
+  gameAudio.setMachine(null);
+  gameAudio.chooseMusic(null);
+  clearInputs();
+  clearTimeout(noticeTimer);
+  $('notice').hidden=true;
+  $('finale-portraits').hidden=true;
+  $('hud').hidden=true;
+  game=newGame();
+  modalKind='intro';
+  const overlay=$('overlay'),modal=$('modal');
+  overlay.className='intro';
+  overlay.hidden=false;
+  modal.setAttribute('aria-label','Operação Almoxarifado');
+  modal.replaceChildren(mainMenuContent);
+  overlay.scrollTop=0;
+  screen.classList.add('intro-preview');
+  introOrbitStart=null;
+  introDrawAt=0;
+  introLastFrame=0;
+  introFrameAverage=16.7;
+  introResolution=1;
+  introAdjustedAt=0;
+  queueFrame();
+  $('start').focus({preventScroll:true});
+}
 function kickoff(){
+  if(modalKind==='intro')mainMenuContent.append(...$('modal').childNodes);
   gameAudio.chooseMusic('turno');
   screen.classList.remove('intro-preview','has-intro-view');
   previousTime=0;
@@ -4441,20 +4469,21 @@ const mobileIntro=matchMedia('(pointer: coarse),(max-width:700px)');
 const introMotion=matchMedia('(prefers-reduced-motion: no-preference)');
 const introArt=$('intro-art');
 let introOrbitStart=null, introUnavailable=false, frameQueued=false, frameInterrupted=false, lastQualityChange=0;
+let introDrawAt=0,introLastFrame=0,introFrameAverage=16.7,introResolution=1,introAdjustedAt=0;
 function canAnimateIntro(){
   return gl&&!introUnavailable&&introMotion.matches;
 }
 function introCamera(now,aspect){
   introOrbitStart??=now;
   const mobile=mobileIntro.matches;
-  const period=mobile?32000:44000;
-  const arc=mobile?.10:.14;
-  const angle=-.91+Math.sin((now-introOrbitStart)*2*Math.PI/period)*arc;
-  const fit=Math.max(1,(5/3)/aspect);
-  const fov=mobile?48:45;
+  const period=mobile?15000:19000;
+  const arc=mobile?.165:.185;
+  const angle=-1.07+Math.sin((now-introOrbitStart)*2*Math.PI/period)*arc;
+  const fit=Math.max(1,(mobile?20/13:5/3)/aspect);
+  const fov=mobile?47.5:45.5;
   return {
-    eye:[Math.sin(angle)*44,30,20-Math.cos(angle)*44],
-    target:[0,mobile?-1.25:.25,mobile?17.8:18.7],
+    eye:[Math.sin(angle)*43,26,20-Math.cos(angle)*43],
+    target:[-1.05,-.7,20.1],
     fov:2*Math.atan(Math.tan(fov*Math.PI/360)*fit)*180/Math.PI,
   };
 }
@@ -4512,13 +4541,27 @@ function drawIntro(time){
     introOrbitStart=null;
     return;
   }
-  const mobile=mobileIntro.matches;
-  const interval=mobile?1000/12:42;
-  if(!introArt.complete||time-lastDraw<interval)return;
+  const gap=time-introLastFrame;
+  introLastFrame=time;
+  if(gap>0&&gap<140)introFrameAverage+=.08*(gap-introFrameAverage);
+  // Change resolution infrequently to avoid reallocating the drawing buffer mid-sweep.
+  if(time-introAdjustedAt>800){
+    const next=introFrameAverage>29?Math.max(.70,introResolution-.15):
+      introFrameAverage<19?Math.min(1,introResolution+.15):introResolution;
+    if(next!==introResolution){
+      introResolution=next;
+      introAdjustedAt=time;
+    }
+  }
+  if(!introArt.complete||time+.65<introDrawAt)return;
   const width=canvas.clientWidth,height=canvas.clientHeight;
   if(!width||!height)return;
-  const limit=mobile?170000:1900000;
-  const ratio=Math.min(devicePixelRatio||1,mobile?1.2:1.5,Math.sqrt(limit/(width*height)));
+  const interval=1000/30;
+  if(time-introDrawAt>=interval*2)introDrawAt=time;
+  introDrawAt+=interval;
+  const mobile=mobileIntro.matches;
+  const limit=mobile?380000:2200000;
+  const ratio=Math.min(devicePixelRatio||1,mobile?2:1.8,Math.sqrt(limit/(width*height)))*introResolution;
   const w=Math.round(width*ratio),h=Math.round(height*ratio);
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
   const {eye,target,fov}=introCamera(time,w/h);
