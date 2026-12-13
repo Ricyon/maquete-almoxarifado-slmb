@@ -527,7 +527,7 @@ const inbound={
   back:inboundZ(42.60), bayCount:9, depth:1.12,
   left:-10.00, right:8.65,
   main:{x:-3.87,z:inboundZ(rearZ(18.99)),width:2.80},
-  picking:{x:5.85,z:inboundZ(rearZ(19.18)),width:2.70},
+  picking:{x:5.25,z:inboundZ(rearZ(19.18)),width:1.50},
   rows:[
     {letter:'C',x:7.67,face:-1,color:'5073b4',max:45},
     {letter:'D',x:4.03,face:1,color:'e5d8bf',max:45},
@@ -539,9 +539,10 @@ const inbound={
   ],
 };
 inbound.rear={x:.99,z:inbound.back+2.32,width:2.62};
+const pickingFenceJoin=7.20;
 const inboundFrontCrossings=[
   {gate:inbound.main, count:7, spacing:.42, stripeWidth:.24, depth:.79},
-  {gate:inbound.picking, count:6, spacing:.30, stripeWidth:.17, depth:.61},
+  {gate:inbound.picking, count:6, spacing:.25, stripeWidth:.17, depth:.61},
 ];
 const gateCrossingSetback=.87;
 const outwardGateAngle=178.5*Math.PI/180;
@@ -601,7 +602,7 @@ const views = {
   sectorPassage: { name: 'Entre Picking e Inbound', eye: [-4.55,2.24,20.68], target: [5.8,1.65,20.88], fov: 62 },
   inboundMain: { name: 'Portão principal do Inbound', eye: [-3.35,1.94,14.88], target: [inbound.main.x,1.98,inboundZ(26.6)], fov: 60 },
   inboundStage: { name: 'Materiais conferidos', eye: [-3.72,2.42,inboundZ(21.34)], target: [1.12,1.58,inboundZ(22.28)], fov: 63 },
-  inboundCD: { name: 'Inbound · C/D', eye: [inbound.picking.x,3.61,inboundZ(20.31)], target: [inbound.picking.x,1.59,inboundZ(33.70)], fov: 57 },
+  inboundCD: { name: 'Inbound · C/D', eye: [5.85,3.61,inboundZ(20.31)], target: [5.85,1.59,inboundZ(33.70)], fov: 57 },
   inboundEF: { name: 'Inbound · E/F', eye: [inbound.rear.x,4.03,inboundZ(21.22)], target: [inbound.rear.x,1.74,inboundZ(34.20)], fov: 59 },
   inboundGH: { name: 'Inbound · G/H', eye: [inbound.main.x,1.72,inboundZ(22.93)], target: [inbound.main.x,1.70,inboundZ(34.25)], fov: 56 },
   inboundI: { name: 'Inbound · I', eye: [-8.69,2.13,inboundZ(21.62)], target: [-8.67,1.86,inboundZ(34.25)], fov: 58 },
@@ -2106,7 +2107,8 @@ function inboundBoundaries(){
     flatSign(noticeCenter[0],1.33,noticeCenter[1]-.029,.30,.23,sign.gateNotice,noticeYaw);
   }
   outwardGate(main,glassX,1.79);
-  outwardGate(pick,1.79,right);
+  outwardGate(pick,1.79,pickingFenceJoin);
+  fence([pickingFenceJoin,pick.z],[right,pick.z],true);
   fence([1.79,main.z],[1.79,pick.z],true);
 
   gateSides(rear,left,right,false);
