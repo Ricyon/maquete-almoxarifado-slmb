@@ -69,23 +69,33 @@ html,body{overscroll-behavior:none}
 .intro h1{margin:22px 0 16px;font-size:clamp(3.15rem,7.8vw,7.1rem);line-height:.84;letter-spacing:-.081em}
 .intro h1 span{display:block;margin-top:.10em;color:var(--amber);font-size:.74em;line-height:.99;letter-spacing:-.075em}
 .intro p{max-width:440px;color:#d4e3df;font-size:1rem}
-.intro .sequence{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px;list-style:none;padding:0;margin:0}
-.intro .sequence li{display:flex;align-items:center;gap:8px;min-width:0;min-height:30px;padding:5px 2px;color:#dce8e4;border-bottom:1px solid #b3c8c32f;font-size:.79rem;font-weight:600;line-height:1.14}
-.intro .sequence b{font:700 .70rem ui-monospace,monospace;color:#f8c75e;letter-spacing:.05em}
-.intro-route{margin-top:16px;padding-top:11px;border-top:1px solid #91a8a45c}
-.intro-route h2{margin:0 0 4px;font-size:.66rem;letter-spacing:.15em;text-transform:uppercase;color:#a9c4bd}
+#intro-ranking{
+  width:min(100%,440px);margin-top:20px;padding:12px 14px 9px;
+  background:linear-gradient(145deg,#223635e8,#0e1d20f7);
+  border:1px solid #819f9859;border-top:2px solid #f8c75e;border-radius:9px;
+}
+.intro-ranking-header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#intro-ranking h2{margin:0;color:#f9e8c6;font-size:1.11rem;letter-spacing:-.015em}
+#intro-ranking .ranking-caption{color:#b3c9c2;font-size:.72rem}
+#intro-ranking-empty{margin:6px 0 2px;font-size:.81rem}
+#intro-ranking-list{margin-top:6px;max-height:195px}
+#intro-ranking .ranking-table td{padding-block:4px}
+#intro-ranking col:first-child{width:2.65rem}
+#intro-ranking col:last-child{width:5.7rem}
+#intro-ranking .ranking-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#expand-ranking{padding:4px 5px;min-height:44px;flex:none;background:transparent;border-color:transparent;color:#f5d18a;font-size:.8rem;font-weight:720}
+#expand-ranking:hover,#expand-ranking:focus-visible{border-color:#e5ba6c}
 .intro .actions{margin-top:17px}
-#start-form{display:grid;gap:6px;margin-top:14px}
+#start-form{display:grid;gap:6px;margin-top:14px;width:min(100%,440px)}
 #start-form label{font-size:.83rem;font-weight:750}
 #player-name{width:min(100%,440px);min-height:44px;padding:.55rem .78rem;border:1px solid #9dbbb873;border-radius:7px;background:#101f20ed;color:var(--ink);font:inherit;font-size:max(16px,1em);-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 #player-name:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
 #start-form .actions{margin-top:4px}
 #start-form #start:disabled{background:#344444;color:#c3ccca;opacity:1}
 #player-name-hint{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.intro #start{display:flex;justify-content:space-between;align-items:center;gap:1.5rem;padding:.67rem 1rem;min-height:48px;border-radius:7px}
+.intro #start{display:flex;width:100%;justify-content:space-between;align-items:center;gap:1.5rem;padding:.67rem 1rem;min-height:48px;border-radius:7px}
 .intro #start::after{content:'→';font-size:1.2rem}
 .intro #start-status{margin:7px 0 0;color:#e6cf98;font-size:.81rem}
-.intro .touch-tip{display:none;color:#aec4bf;font-size:.76rem;margin-top:9px}
 #touch{display:none}
 #touch-move,#touch-pedals{position:absolute;display:grid;gap:6px;bottom:var(--touch-bottom)}
 #touch-move{left:max(12px,env(safe-area-inset-left));grid-template-columns:repeat(3,var(--touch-size))}
@@ -117,14 +127,12 @@ html,body{overscroll-behavior:none}
   .intro h1{font-size:clamp(3.3rem,14vw,5.9rem);margin:13px 0 10px}
   .intro h1 span{font-size:.82em}
   .intro p{font-size:.88rem}
-  .intro .touch-tip{display:block}
-  .intro #start{width:100%}
 }
 @media(max-width:700px) and (orientation:portrait) and (max-height:770px){
   .intro-brand-mark{width:30px;height:30px}
   .intro h1{margin:9px 0 8px}
-  .intro-route{margin-top:8px;padding-top:6px}
-  .intro .sequence li{min-height:22px;padding:3px 2px}
+  #overlay.intro{padding-top:max(calc(var(--intro-image-height) - 17px),env(safe-area-inset-top))}
+  #intro-ranking{margin-top:14px}
   #start-form{gap:3px;margin-top:8px}
 }
 @media(pointer:coarse) and (orientation:landscape){
@@ -269,8 +277,7 @@ html,body{overscroll-behavior:none}
   <section class="modal" id="modal" role="dialog" aria-modal="true" aria-label="Operação Almoxarifado">
     <div class="intro-brand"><span class="intro-brand-mark" aria-hidden="true"><span>→</span></span> Almoxarifado SLMB · Simulador 3D</div>
     <h1>Operação<span>Almoxarifado</span></h1>
-    <p>Acompanhe o caminho dos insumos no almoxarifado. Do Inbound ao Picking, prepare e libere uma ordem de produção.</p>
-    <section class="intro-route" aria-labelledby="mission-list"><h2 id="mission-list">Missões</h2><ol class="sequence"><li><b>01</b> Recebimento</li><li><b>02</b> Conferência</li><li><b>03</b> Armazenamento</li><li><b>04</b> Transferência</li><li><b>05</b> Ordem de Produção</li><li><b>06</b> Inspeção</li><li><b>07</b> Respolagem</li><li><b>08</b> Liberação</li></ol></section>
+    <p>Do Inbound ao Picking, prepare e libere uma ordem de produção.</p>
     <form id="start-form">
       <label for="player-name">Informe seu nome</label>
       <input id="player-name" name="player" type="text" autocomplete="nickname" enterkeyhint="go" aria-describedby="player-name-hint" required>
@@ -278,7 +285,23 @@ html,body{overscroll-behavior:none}
       <div class="actions"><button class="primary" id="start" type="submit" disabled>Iniciar operação</button></div>
     </form>
     <p id="start-status" role="status" hidden></p>
-    <p class="touch-tip">Segure Andar rápido para avançar e deslize o mesmo dedo para olhar.</p>
+    <section id="intro-ranking" aria-labelledby="intro-ranking-title">
+      <div class="intro-ranking-header">
+        <div>
+          <h2 id="intro-ranking-title">Ranking</h2>
+          <p class="ranking-caption" id="intro-ranking-caption">Melhores tempos deste navegador</p>
+        </div>
+        <button id="expand-ranking" type="button" aria-expanded="false" aria-controls="intro-ranking-list" hidden>Ver todos</button>
+      </div>
+      <p id="intro-ranking-empty">Conclua uma partida para registrar o primeiro tempo.</p>
+      <div id="intro-ranking-list" class="ranking-scroll" role="region" aria-label="Melhores tempos" tabindex="0" hidden>
+        <table class="ranking-table">
+          <colgroup><col><col><col></colgroup>
+          <thead><tr><th scope="col">Pos.</th><th scope="col">Nome</th><th scope="col">Tempo</th></tr></thead>
+          <tbody id="intro-ranking-rows"></tbody>
+        </table>
+      </div>
+    </section>
   </section>
 </div>
 </main>
@@ -3225,27 +3248,42 @@ function recordRankingTime(){
   try{localStorage.setItem(rankingPrefix+JSON.stringify([name,ms]),'1');}
   catch{rankingStorageUnavailable=true;}
 }
+function renderRankingRows(body,entries,playerName){
+  body.replaceChildren();
+  entries.forEach(([name,ms],i)=>{
+    const row=body.insertRow();
+    if(name===playerName)row.setAttribute('aria-current','true');
+    row.insertCell().textContent=(i+1)+'º';
+    row.insertCell().textContent=name;
+    row.insertCell().textContent=timeText(ms)+','+String(Math.floor(ms/10)%100).padStart(2,'0');
+  });
+}
+const rankingNote=()=>rankingStorageUnavailable?'Resultados disponíveis nesta sessão':'Melhores tempos deste navegador';
+function fillIntroRanking(){
+  const entries=rankingEntries(),button=$('expand-ranking'),list=$('intro-ranking-list');
+  const showAll=entries.length>3&&button.getAttribute('aria-expanded')==='true';
+  $('intro-ranking-caption').textContent=rankingNote();
+  $('intro-ranking-empty').hidden=entries.length>0;
+  list.hidden=entries.length===0;
+  renderRankingRows($('intro-ranking-rows'),showAll?entries:entries.slice(0,3));
+  button.hidden=entries.length<=3;
+  button.textContent=showAll?'Mostrar menos':'Ver todos';
+  button.setAttribute('aria-expanded',String(showAll));
+}
 function fillFinaleRanking(){
   const entries=rankingEntries();
   const example=game.previewFinale&&entries.length===0;
   const rows=example?[['Jogador 1',193240],['Jogador 2',221580],['Jogador 3',272000]]:entries;
-  $('ranking-caption').textContent=example?'Prévia com tempos de exemplo':rankingStorageUnavailable?
-    'Resultados disponíveis nesta sessão':'Melhores tempos deste navegador';
+  $('ranking-caption').textContent=example?'Prévia com tempos de exemplo':rankingNote();
   if(!rows.length){
     $('ranking-scroll').hidden=true;
     $('ranking-position').textContent='Conclua uma partida para entrar na classificação.';
     return;
   }
-  rows.forEach(([name,ms],i)=>{
-    const row=$('ranking-rows').insertRow();
-    if(!game.testRun&&name===game.playerName){
-      row.setAttribute('aria-current','true');
-      $('ranking-position').textContent='Sua posição: '+(i+1)+'º lugar';
-    }
-    row.insertCell().textContent=(i+1)+'º';
-    row.insertCell().textContent=name;
-    row.insertCell().textContent=timeText(ms)+','+String(Math.floor(ms/10)%100).padStart(2,'0');
-  });
+  const playerName=game.testRun?'':game.playerName;
+  renderRankingRows($('ranking-rows'),rows,playerName);
+  const place=rows.findIndex(([name])=>name===playerName)+1;
+  if(place)$('ranking-position').textContent='Sua posição: '+place+'º lugar';
 }
 
 function complete(){
@@ -3678,6 +3716,7 @@ function returnToMainMenu(){
   overlay.hidden=false;
   modal.setAttribute('aria-label','Operação Almoxarifado');
   modal.replaceChildren(mainMenuContent);
+  fillIntroRanking();
   overlay.scrollTop=0;
   screen.classList.add('intro-preview');
   introOrbitStart=null;
@@ -3841,7 +3880,7 @@ function bindSoundToggle(){
 }
 function pause(){
   stopRunClock();
-  showModal('pause','Jogo pausado',`<div class="caps">${names[game.phase]}</div><h2>Jogo pausado</h2><p>Tempo da partida <strong>${clockText()}</strong></p><p><kbd>W A S D</kbd> Movimente-se · <kbd>← →</kbd> Vire a câmera</p><p>Arraste no cenário para olhar · <kbd>E</kbd> Interaja · <kbd>Shift</kbd> Ande rápido a pé ou acelere o equipamento</p><p>Nos equipamentos, <kbd>A D</kbd> ou <kbd>← →</kbd> viram e <kbd>Espaço</kbd> freia.</p><p><kbd>N</kbd> Consulte a NF, OT ou OP · <kbd>Esc</kbd> Pause ou retome</p><div class="actions"><button class="primary" id="resume">Continuar</button><button id="restart">Reiniciar missão</button><button id="sound-toggle"></button></div>`);
+  showModal('pause','Jogo pausado',`<div class="caps">${names[game.phase]}</div><h2>Jogo pausado</h2><p>Tempo da partida <strong>${clockText()}</strong></p><p><kbd>W A S D</kbd> Movimente-se · <kbd>← →</kbd> Vire a câmera</p><p>Arraste no cenário para olhar · <kbd>E</kbd> Interaja · <kbd>Shift</kbd> Ande rápido a pé ou acelere o equipamento</p><p>Nos equipamentos, <kbd>A D</kbd> ou <kbd>← →</kbd> viram e <kbd>Espaço</kbd> freia.</p><p><kbd>N</kbd> Consulte a NF, OT ou OP · <kbd>Esc</kbd> Pause ou retome</p>${compactDevice?'<p>No celular, segure Andar rápido para avançar e deslize o mesmo dedo para olhar.</p>':''}<div class="actions"><button class="primary" id="resume">Continuar</button><button id="restart">Reiniciar missão</button><button id="sound-toggle"></button></div>`);
   bindSoundToggle();
   $('resume').onclick=closeModal;
   $('restart').onclick=()=>{resetPhase(game.phase);closeModal();};
@@ -4903,7 +4942,7 @@ $('doc').onclick=documentView;
 // Temporary mission selector. Remove this function and its boot call to retire it.
 function installMissionTesting(){
   if(location.protocol!=='file:'&&new URLSearchParams(location.search).get('teste')!=='1')return;
-  startForm.insertAdjacentHTML('afterend','<div class="actions"><button id="preview-finale">Ver cena final</button></div>');
+  $('intro-ranking').insertAdjacentHTML('afterend','<div class="actions"><button id="preview-finale">Ver cena final</button></div>');
   $('preview-finale').onclick=()=>launchWhenReady(()=>{
     kickoff('',true);
     resetPhase(7);
@@ -4920,7 +4959,7 @@ function installMissionTesting(){
     game.clock.since=null;
     complete();
   });
-  startForm.insertAdjacentHTML('afterend',
+  $('intro-ranking').insertAdjacentHTML('afterend',
     '<details class="test-missions"><summary>Selecionar missão para teste</summary><div>'+
     names.map((name,phase)=>'<button type="button" data-test-mission="'+phase+'">'+(phase+1)+' · '+name+'</button>').join('')+'</div></details>');
   $('modal').querySelectorAll('[data-test-mission]').forEach(button=>{
@@ -4950,6 +4989,16 @@ function installMissionTesting(){
 }
 
 startOperation=kickoff;
+$('expand-ranking').onclick=event=>{
+  const button=event.currentTarget;
+  button.setAttribute('aria-expanded',String(button.getAttribute('aria-expanded')!=='true'));
+  fillIntroRanking();
+  $('intro-ranking-list').scrollTop=0;
+};
+addEventListener('storage',event=>{
+  if(modalKind==='intro'&&(event.key===null||event.key.startsWith(rankingPrefix)))fillIntroRanking();
+});
+fillIntroRanking();
 installMissionTesting();
 await yieldToScreen();
 const sceneStages=[
