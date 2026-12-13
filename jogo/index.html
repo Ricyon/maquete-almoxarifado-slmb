@@ -132,7 +132,7 @@ html,body{overscroll-behavior:none}
     <p>Acompanhe o caminho dos insumos no almoxarifado. Do Inbound ao Picking, prepare e libere uma ordem de produção.</p>
     <section class="intro-route" aria-labelledby="mission-list"><h2 id="mission-list">Missões</h2><ol class="sequence"><li><b>01</b> Recebimento</li><li><b>02</b> Conferência</li><li><b>03</b> Armazenamento</li><li><b>04</b> Transferência</li><li><b>05</b> Ordem de Produção</li><li><b>06</b> Inspeção</li><li><b>07</b> Respolagem</li><li><b>08</b> Liberação</li></ol></section>
     <div class="actions"><button class="primary" id="start" disabled>Carregando cenário</button></div>
-    <p class="touch-tip">Segure ↑ e deslize para olhar. Use o botão à direita para andar rápido.</p>
+    <p class="touch-tip">Segure Andar rápido para avançar e deslize o mesmo dedo para olhar.</p>
   </section>
 </div>
 </main>
@@ -3621,8 +3621,11 @@ function move(dt){
   const left=pressed('ArrowLeft')||(driving&&pressed('KeyA'));
   const right=pressed('ArrowRight')||(driving&&pressed('KeyD'));
   const turn=Number(left)-Number(right);
-  const forward=Number(pressed('KeyW')||pressed('ArrowUp'))-Number(pressed('KeyS')||pressed('ArrowDown'));
+  const ahead=pressed('KeyW')||pressed('ArrowUp');
+  const back=pressed('KeyS')||pressed('ArrowDown');
   const lateral=Number(pressed('KeyD'))-Number(pressed('KeyA'));
+  const touchWalk=!driving&&touchKeys.has('ShiftLeft')&&!ahead&&!back&&!lateral;
+  const forward=Number(ahead||touchWalk)-Number(back);
   const boost=pressed('ShiftLeft')||pressed('ShiftRight');
   if(driving){
     driveVehicle(dt,forward,turn,boost,pressed('Space'));
@@ -3984,13 +3987,13 @@ for(const surface of [canvas,$('touch-move'),$('touch-pedals')]){
 }
 $('touch').querySelectorAll('button').forEach(button=>{
   const code=button.dataset.key;
-  const canLook=code==='KeyW'||code==='KeyS';
+  const canLook=code==='KeyW'||code==='KeyS'||code==='ShiftLeft';
   let look=null;
   button.onpointerdown=event=>{
     event.preventDefault();
     button.setPointerCapture(event.pointerId);
     touchKeys.set(code,event.pointerId);
-    if(canLook)look={x:event.clientX,y:event.clientY,moved:false};
+    if(canLook&&(code!=='ShiftLeft'||game.mode==='walk'))look={x:event.clientX,y:event.clientY,moved:false};
     button.classList.add('held');
   };
   if(canLook)button.onpointermove=event=>{
