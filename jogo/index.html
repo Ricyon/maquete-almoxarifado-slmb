@@ -100,7 +100,7 @@ html,body{overscroll-behavior:none}
 }
 @media(max-width:700px) and (orientation:portrait){
   #screen{--intro-image-height:clamp(145px,60vw,320px)}
-  .intro-preview #intro-art{inset:0 0 auto;width:100%;height:var(--intro-image-height);transform:none;}
+  .intro-preview #intro-art,.intro-preview #scene{inset:0 0 auto;width:100%;height:var(--intro-image-height);transform:none;}
   #overlay.intro{
     place-items:start center;
     padding:max(calc(var(--intro-image-height) - 8px),env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));
@@ -116,7 +116,7 @@ html,body{overscroll-behavior:none}
 @media(pointer:coarse) and (orientation:landscape){
   #hud{--touch-size:44px}
   #overlay.intro{place-items:center start;padding:20px;background:linear-gradient(90deg,#091517 18%,#091517d9 46%,#09151700 81%)}
-  .intro-preview #intro-art{width:66vw;height:39.6vw}
+  .intro-preview #intro-art,.intro-preview #scene{width:66vw;height:39.6vw}
   .intro .modal{margin:0;width:min(58%,420px)}
   .intro h1{font-size:clamp(2.7rem,7vw,4.2rem)}
 }
@@ -3321,6 +3321,8 @@ function closeModal(){
 }
 function kickoff(){
   screen.classList.remove('intro-preview','has-intro-view');
+  previousTime=0;
+  lastDraw=-Infinity;
   queueFrame();
   $('finale-portraits').hidden=true;
   game={...newGame(),...newShipment()};
@@ -4223,15 +4225,25 @@ function paintMap(path){
   if(destination)text(Math.round(distance(destination))+' m',width-11,height-6,'#c1d2d9',8,true,'right');
   $('map-area').textContent=upstairs?'Mezanino':mapOverview?'Setor completo':inboundView?'Inbound':'Térreo';
 }
-const staticIntro=matchMedia('(pointer: coarse),(max-width:700px),(prefers-reduced-motion: reduce)');
-let introOrbitStart=null, frameQueued=false, frameInterrupted=false, lastQualityChange=0;
-function introCamera(now){
+const mobileIntro=matchMedia('(pointer: coarse),(max-width:700px)');
+const introMotion=matchMedia('(prefers-reduced-motion: no-preference)');
+const introArt=$('intro-art');
+let introOrbitStart=null, introUnavailable=false, frameQueued=false, frameInterrupted=false, lastQualityChange=0;
+function canAnimateIntro(){
+  return gl&&!introUnavailable&&introMotion.matches;
+}
+function introCamera(now,aspect){
   introOrbitStart??=now;
-  const angle=-.91+Math.sin((now-introOrbitStart)*2*Math.PI/44000)*.14;
+  const mobile=mobileIntro.matches;
+  const period=mobile?32000:44000;
+  const arc=mobile?.10:.14;
+  const angle=-.91+Math.sin((now-introOrbitStart)*2*Math.PI/period)*arc;
+  const fit=Math.max(1,(5/3)/aspect);
+  const fov=mobile?48:45;
   return {
     eye:[Math.sin(angle)*44,30,20-Math.cos(angle)*44],
-    target:[0,.25,18.7],
-    fov:45,
+    target:[0,mobile?-1.25:.25,mobile?17.8:18.7],
+    fov:2*Math.atan(Math.tan(fov*Math.PI/360)*fit)*180/Math.PI,
   };
 }
 function queueFrame(){
@@ -4269,19 +4281,41 @@ function render(time){
   frameQueued=false;
   if(frameInterrupted)return;
   try{
-    drawFrame(time);
+    if(game.running)drawFrame(time);
+    else drawIntro(time);
   }catch(error){
     if(game.running)recoverOperation(error);
-    else showStartupError(error);
+    else{
+      introUnavailable=true;
+      screen.classList.remove('has-intro-view');
+      console.warn('Não foi possível animar a abertura.',error);
+    }
     return;
   }
-  if(game.running||gl&&!staticIntro.matches)queueFrame();
+  if(game.running||canAnimateIntro())queueFrame();
+}
+function drawIntro(time){
+  if(!canAnimateIntro()){
+    screen.classList.remove('has-intro-view');
+    introOrbitStart=null;
+    return;
+  }
+  const mobile=mobileIntro.matches;
+  const interval=mobile?1000/12:42;
+  if(!introArt.complete||time-lastDraw<interval)return;
+  const width=canvas.clientWidth,height=canvas.clientHeight;
+  if(!width||!height)return;
+  const limit=mobile?170000:1900000;
+  const ratio=Math.min(devicePixelRatio||1,mobile?1.2:1.5,Math.sqrt(limit/(width*height)));
+  const w=Math.round(width*ratio),h=Math.round(height*ratio);
+  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+  const {eye,target,fov}=introCamera(time,w/h);
+  const vp=multiply(perspective(fov,w/h,.055,99),lookAt(eye,target));
+  drawModel(eye,vp,true,false);
+  screen.classList.add('has-intro-view');
+  lastDraw=time;
 }
 function drawFrame(time){
-  if(!game.running&&(!gl||staticIntro.matches)){
-    screen.classList.remove('has-intro-view');
-    return;
-  }
   const elapsed=previousTime?Math.min((time-previousTime)/1000,.125):0;
   previousTime=time;
   const frames=Math.max(1,Math.ceil(elapsed/.0125)), step=elapsed/frames;
@@ -4292,11 +4326,8 @@ function drawFrame(time){
   const ratio=Math.min(devicePixelRatio||1,gl?(compactDevice?1.18:1.5):1,Math.sqrt(pixelBudget/Math.max(1,width*height)))*quality;
   const w=Math.max(1,Math.round(width*ratio)), h=Math.max(1,Math.round(height*ratio));
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
-  let eye,target,roof=true,fov=height>width?75:64;
-  if(!game.running){
-    roof=false;
-    ({eye,target,fov}=introCamera(time));
-  }else if(game.finale){
+  let eye,target,fov=height>width?75:64;
+  if(game.finale){
     ({eye,target,fov}=finaleCamera(time,height>width));
     if(modalKind==='finale'&&time-game.finale.started>=3500)showResults();
   }else if(modalKind==='rewind'){
@@ -4334,11 +4365,10 @@ function drawFrame(time){
   const vp=multiply(perspective(fov,w/h,.055,99),lookAt(eye,target));
   const path=game.running&&!modalKind?route():[];
   const stillDialog=modalKind&&modalKind!=='rewind'&&!game.finale;
-  const interval=!game.running?42:stillDialog?100:gl?0:52;
+  const interval=stillDialog?100:gl?0:52;
   if(time-lastDraw>=interval){
     const measure=performance.now();
-    drawModel(eye,vp,true,roof,path[0]);
-    if(!game.running)screen.classList.add('has-intro-view');
+    drawModel(eye,vp,true,true,path[0]);
     if(gl&&game.running&&!modalKind&&dt){
       loadAverage=loadAverage*.975+Math.max(dt, (performance.now()-measure)/1000)*.025;
       if(time-lastQualityChange>400){
@@ -4520,7 +4550,7 @@ else{
 initFinalePortraits();
 gameReady=true;
 startStatus.hidden=true;
-staticIntro.addEventListener('change',queueFrame);
+introMotion.addEventListener('change',queueFrame);
 const launch=pendingLaunch;
 pendingLaunch=null;
 if(launch)launch();
