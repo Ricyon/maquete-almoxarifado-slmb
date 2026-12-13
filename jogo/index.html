@@ -539,7 +539,6 @@ const inbound={
   ],
 };
 inbound.rear={x:.99,z:inbound.back+2.32,width:2.62};
-const pickingOpeningLeft=inbound.picking.x-inbound.picking.width/2;
 const inboundFrontCrossings=[
   {gate:inbound.main, count:7, spacing:.42, stripeWidth:.24, depth:.79},
   {gate:inbound.picking, count:6, spacing:.30, stripeWidth:.17, depth:.61},
@@ -2094,9 +2093,9 @@ function inboundBoundaries(){
   }
   const {left,right,main,picking:pick,rear}=inbound;
   const glassX=conferenceGlass.end[0];
-  function outwardGate(gate,leftLeafOnly=false){
+  function outwardGate(gate,leftEdge,rightEdge){
+    gateSides(gate,leftEdge,rightEdge,true);
     const leaves=outwardGateLeaves(gate);
-    if(leftLeafOnly)leaves.pop();
     for(const [hinge,tip] of leaves){
       leaf(hinge,tip,1.64,green,net);
       for(const y of [.35,1.35])box(hinge[0],y,hinge[1],.077,.091,.086,green);
@@ -2106,10 +2105,8 @@ function inboundBoundaries(){
     const noticeYaw=Math.atan2(noticeHinge[1]-noticeTip[1],noticeTip[0]-noticeHinge[0]);
     flatSign(noticeCenter[0],1.33,noticeCenter[1]-.029,.30,.23,sign.gateNotice,noticeYaw);
   }
-  gateSides(main,glassX,1.79,true);
-  outwardGate(main);
-  fence([1.79,pick.z],[pickingOpeningLeft,pick.z],true);
-  outwardGate(pick,true);
+  outwardGate(main,glassX,1.79);
+  outwardGate(pick,1.79,right);
   fence([1.79,main.z],[1.79,pick.z],true);
 
   gateSides(rear,left,right,false);
@@ -4619,9 +4616,7 @@ function paintMap(path){
     gateLine({x:-4.40,z:0,width:1.94},-5.43,8.53);
     if(!mapOverview)label('ENTRADA',-4.39,-1.15,'#d6e4eb',8);
     gateLine(inbound.main,-9.53,1.79);
-    const pickingGateZ=inbound.picking.z;
-    line([[1.79,pickingGateZ],[pickingOpeningLeft,pickingGateZ]],'#718891',1.35);
-    line([[pickingOpeningLeft,pickingGateZ],[inbound.right,pickingGateZ]],'#d3e7db',1.15);
+    gateLine(inbound.picking,1.79,inbound.right);
     if(inboundView||mapOverview){
       label('INBOUND',.35,45.5,'#d6e6f0',9);
       for(const rack of inbound.rows){
