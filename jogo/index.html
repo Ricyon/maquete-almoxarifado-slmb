@@ -75,6 +75,21 @@ html,body{overscroll-behavior:none}
 .intro-route{margin-top:16px;padding-top:11px;border-top:1px solid #91a8a45c}
 .intro-route h2{margin:0 0 4px;font-size:.66rem;letter-spacing:.15em;text-transform:uppercase;color:#a9c4bd}
 .intro .actions{margin-top:17px}
+#start-form{display:grid;gap:6px;margin-top:14px}
+#start-form label{font-size:.83rem;font-weight:750}
+#player-name{width:min(100%,440px);min-height:44px;padding:.55rem .78rem;border:1px solid #9dbbb873;border-radius:7px;background:#101f20ed;color:var(--ink);font:inherit;font-size:max(16px,1em);-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+#player-name:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+#start-form .actions{margin-top:4px}
+#start-form #start:disabled{background:#344444;color:#c3ccca;opacity:1}
+#player-name-hint{color:#adc4bf;font-size:.75rem}
+#ranking-result{margin:10px 0 0}
+.ranking-table{width:100%;margin-top:14px;border-collapse:collapse;table-layout:fixed}
+.ranking-table th,.ranking-table td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;overflow-wrap:anywhere}
+.ranking-table th:first-child,.ranking-table td:first-child{width:3.5rem}
+.ranking-table th:last-child,.ranking-table td:last-child{width:6.3rem;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ranking-table th{font-size:.76rem;color:#bed1c9}
+.ranking-table tr[aria-current="true"] td{color:#ffda89;background:#f8c75e14}
+#overlay.results-visible .finale-heading,#overlay.results-visible .finale-heading::after,#overlay.results-visible .finale-time,#overlay.results-visible .finale-stats div,#overlay.results-visible .finale-actions{animation:none}
 .intro #start{display:flex;justify-content:space-between;align-items:center;gap:1.5rem;padding:.67rem 1rem;min-height:48px;border-radius:7px}
 .intro #start::after{content:'→';font-size:1.2rem}
 .intro #start-status{margin:7px 0 0;color:#e6cf98;font-size:.81rem}
@@ -112,6 +127,13 @@ html,body{overscroll-behavior:none}
   .intro p{font-size:.88rem}
   .intro .touch-tip{display:block}
   .intro #start{width:100%}
+}
+@media(max-width:700px) and (orientation:portrait) and (max-height:770px){
+  .intro-brand-mark{width:30px;height:30px}
+  .intro h1{margin:9px 0 8px}
+  .intro-route{margin-top:8px;padding-top:6px}
+  .intro .sequence li{min-height:22px;padding:3px 2px}
+  #start-form{gap:3px;margin-top:8px}
 }
 @media(pointer:coarse) and (orientation:landscape){
   #hud{--touch-size:44px}
@@ -219,7 +241,12 @@ html,body{overscroll-behavior:none}
     <h1>Operação<span>Almoxarifado</span></h1>
     <p>Acompanhe o caminho dos insumos no almoxarifado. Do Inbound ao Picking, prepare e libere uma ordem de produção.</p>
     <section class="intro-route" aria-labelledby="mission-list"><h2 id="mission-list">Missões</h2><ol class="sequence"><li><b>01</b> Recebimento</li><li><b>02</b> Conferência</li><li><b>03</b> Armazenamento</li><li><b>04</b> Transferência</li><li><b>05</b> Ordem de Produção</li><li><b>06</b> Inspeção</li><li><b>07</b> Respolagem</li><li><b>08</b> Liberação</li></ol></section>
-    <div class="actions"><button class="primary" id="start" type="button">Iniciar operação</button></div>
+    <form id="start-form">
+      <label for="player-name">Informe seu nome</label>
+      <input id="player-name" name="player" type="text" autocomplete="nickname" enterkeyhint="go" aria-describedby="player-name-hint" required>
+      <span id="player-name-hint">Use pelo menos 3 letras.</span>
+      <div class="actions"><button class="primary" id="start" type="submit" disabled>Iniciar operação</button></div>
+    </form>
     <p id="start-status" role="status" hidden></p>
     <p class="touch-tip">Segure Andar rápido para avançar e deslize o mesmo dedo para olhar.</p>
   </section>
@@ -396,6 +423,15 @@ const gameAudio=createGameAudio();
 
 const startButton=document.getElementById('start');
 const startStatus=document.getElementById('start-status');
+const startForm=document.getElementById('start-form');
+const playerNameInput=document.getElementById('player-name');
+const validPlayerName=name=>typeof name==='string'&&(name.match(/\p{L}/gu)?.length??0)>=3;
+function syncStartButton(){
+  startButton.disabled=!validPlayerName(playerNameInput.value.trim());
+}
+startForm.addEventListener('input',syncStartButton);
+addEventListener('pageshow',syncStartButton);
+syncStartButton();
 const yieldToScreen=()=>new Promise(resolve=>setTimeout(resolve,0));
 let gameReady=false, startupFailed=false, pendingLaunch=null;
 function launchWhenReady(launch){
@@ -414,7 +450,11 @@ function showStartupError(error){
   startStatus.hidden=false;
   startButton.textContent='Tentar novamente';
 }
-startButton.onclick=()=>launchWhenReady(()=>startOperation());
+startForm.addEventListener('submit',event=>{
+  event.preventDefault();
+  const name=playerNameInput.value.trim();
+  if(validPlayerName(name))launchWhenReady(()=>startOperation(name));
+});
 let startOperation;
 </script>
 <script>
@@ -3118,14 +3158,67 @@ function stopRunClock(now=performance.now()){
   game.clock.elapsed+=now-game.clock.since;
   game.clock.since=null;
 }
-function clockText(now=performance.now()){
-  const ms=game.clock.elapsed+(game.clock.since===null?0:now-game.clock.since);
+function timeText(ms){
   const seconds=Math.floor(Math.max(0,ms)/1000);
   return String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
+}
+function clockText(now=performance.now()){
+  const ms=game.clock.elapsed+(game.clock.since===null?0:now-game.clock.since);
+  return timeText(ms);
+}
+const rankingPrefix='slmb-ranking-v1:';
+const sessionRanking=new Map();
+let rankingStorageUnavailable=false;
+function rankingEntries(){
+  const best=new Map(sessionRanking);
+  try{
+    for(let i=0;i<localStorage.length;i++){
+      const key=localStorage.key(i);
+      if(!key?.startsWith(rankingPrefix))continue;
+      let entry;
+      try{entry=JSON.parse(key.slice(rankingPrefix.length));}catch{continue;}
+      if(!Array.isArray(entry)||entry.length!==2)continue;
+      const [name,ms]=entry;
+      if(!validPlayerName(name)||!Number.isSafeInteger(ms)||ms<0)continue;
+      if(ms<(best.get(name)??Infinity))best.set(name,ms);
+    }
+  }catch{rankingStorageUnavailable=true;}
+  return [...best].sort(([nameA,timeA],[nameB,timeB])=>timeA-timeB||nameA.localeCompare(nameB,'pt-BR'));
+}
+function recordRankingTime(){
+  if(game.testRun||!validPlayerName(game.playerName))return;
+  const name=game.playerName, ms=Math.round(game.clock.elapsed);
+  const previous=rankingEntries().find(([player])=>player===name)?.[1]??Infinity;
+  if(ms>=previous)return;
+  sessionRanking.set(name,ms);
+  // Independent score keys allow different tabs to save results without overwriting each other.
+  try{localStorage.setItem(rankingPrefix+JSON.stringify([name,ms]),'1');}
+  catch{rankingStorageUnavailable=true;}
+}
+function showRanking(){
+  const entries=rankingEntries();
+  const note=rankingStorageUnavailable?'Resultados disponíveis nesta sessão.':'Melhores tempos salvos neste navegador.';
+  const content=entries.length?
+    '<table class="ranking-table" aria-label="Classificação por tempo"><thead><tr><th scope="col">Pos.</th>'+
+      '<th scope="col">Nome</th><th scope="col">Tempo</th></tr></thead><tbody id="ranking-rows"></tbody></table>':
+    '<p id="ranking-result">Conclua uma partida para entrar no ranking.</p>';
+  showModal('ranking','Ranking da operação',
+    '<h2>Ranking da operação</h2><p class="muted">'+note+'</p>'+content+
+    '<div class="actions"><button class="primary" id="back-to-results">Voltar ao resultado</button></div>');
+  const body=$('ranking-rows');
+  entries.forEach(([name,ms],i)=>{
+    const row=body.insertRow();
+    if(!game.testRun&&name===game.playerName)row.setAttribute('aria-current','true');
+    row.insertCell().textContent=(i+1)+'º';
+    row.insertCell().textContent=name;
+    row.insertCell().textContent=timeText(ms)+','+String(Math.floor(ms/10)%100).padStart(2,'0');
+  });
+  $('back-to-results').onclick=()=>showResults({animate:false});
 }
 
 function complete(){
   stopRunClock();
+  recordRankingTime();
   gameAudio.chooseMusic('vitoria');
   game.phase=names.length;
   game.finale={
@@ -3139,7 +3232,7 @@ function complete(){
   $('show-results').onclick=showResults;
   if(reduceMotion)showResults();
 }
-function showResults(){
+function showResults({animate=true}={}){
   const stats=[
     ['Materiais conferidos',game.inspected],
     ['Materiais armazenados',game.testFrom>2?0:game.stored.size],
@@ -3151,12 +3244,17 @@ function showResults(){
   ];
   const visibleStats=game.testFrom?stats.filter(([,value])=>value>0):stats;
   const rows=visibleStats.map(([label,value],i)=>'<div style="--stat:'+i+'"><dt>'+label+'</dt><dd>'+value+'</dd></div>').join('');
+  const position=game.testRun?0:rankingEntries().findIndex(([name])=>name===game.playerName)+1;
+  const rankLabel=position?'Ranking · '+position+'º lugar':'Ver ranking';
   const designation=game.previewFinale||game.testFrom?'':'<div class="caps">Operação concluída · Almoxarifado SLMB</div>';
   showModal('complete','Resultado da operação','<div class="finale-sparks" aria-hidden="true">'+makeFinaleSparks()+'</div>'+
     '<header class="finale-heading">'+designation+'<h2>Parabéns pela <strong>produção!</strong></h2></header>'+
     '<div class="finale-results"><div class="finale-time"><span>Tempo final</span><strong>'+clockText()+'</strong></div>'+
-    '<dl class="finale-stats">'+rows+'</dl><div class="finale-actions"><button id="again">Reiniciar o jogo</button> <button id="main-menu" class="quiet">Menu principal</button></div></div>');
-  $('again').onclick=kickoff;
+    '<dl class="finale-stats">'+rows+'</dl><div class="finale-actions"><button id="show-ranking">'+rankLabel+'</button>'+
+    '<button id="again">Reiniciar o jogo</button><button id="main-menu" class="quiet">Menu principal</button></div></div>');
+  if(!animate)$('overlay').classList.add('results-visible');
+  $('show-ranking').onclick=showRanking;
+  $('again').onclick=()=>kickoff(game.playerName,game.testRun);
   $('main-menu').onclick=returnToMainMenu;
 }
 
@@ -3424,7 +3522,7 @@ function newJack(){
   };
 }
 function newGame(){
-  return {stock:[],accepted:[],work:null,running:false,phase:0,mode:'walk',clock:{elapsed:0,since:null},finale:null,testFrom:0,inspected:0,inspect:0,inspectCamera:false,cargo:null,rejected:false,stored:new Set(),
+  return {stock:[],accepted:[],work:null,playerName:'',testRun:false,running:false,phase:0,mode:'walk',clock:{elapsed:0,since:null},finale:null,testFrom:0,inspected:0,inspect:0,inspectCamera:false,cargo:null,rejected:false,stored:new Set(),
     jack:newJack(),fork:{x:forkHome[0],z:forkHome[1],yaw:forkYaw,lift:0,target:0},
     vx:0,vz:0,speed:0,drive:0,steer:0,dropStart:0,receivingTime:0,dockHold:0,
     retries:names.map(()=>0),elapsed:0,mezzExplore:false,climbing:false,elevationGoal:0};
@@ -3522,9 +3620,9 @@ function returnToMainMenu(){
   introResolution=1;
   introAdjustedAt=0;
   queueFrame();
-  $('start').focus({preventScroll:true});
+  (startButton.disabled?playerNameInput:startButton).focus({preventScroll:true});
 }
-function kickoff(){
+function kickoff(playerName='',testRun=false){
   if(modalKind==='intro')mainMenuContent.append(...$('modal').childNodes);
   gameAudio.chooseMusic('turno');
   screen.classList.remove('intro-preview','has-intro-view');
@@ -3532,7 +3630,7 @@ function kickoff(){
   lastDraw=-Infinity;
   queueFrame();
   $('finale-portraits').hidden=true;
-  game={...newGame(),...newShipment()};
+  game={...newGame(),...newShipment(),playerName,testRun};
   game.work=newWork(game.stock);
   game.running=true;
   resetPhase(0);
@@ -4652,6 +4750,7 @@ const controls=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowLeft','ArrowRight','Ar
 addEventListener('keydown',event=>{
   const {code}=event;
   if(code==='Escape'){
+    if(modalKind==='ranking'){showResults({animate:false});return;}
     if(!game.running||game.phase>=names.length)return;
     if(['pause','document','levels','rewind'].includes(modalKind))closeModal();
     else if(!modalKind)pause();
@@ -4690,8 +4789,9 @@ canvas.addEventListener('pointermove',event=>{
 });
 for(const name of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(name,event=>{if(dragging?.id===event.pointerId)dragging=null;});
 const screen=$('screen');
-screen.addEventListener('selectstart',event=>event.preventDefault());
-screen.addEventListener('contextmenu',event=>event.preventDefault());
+for(const eventName of ['selectstart','contextmenu']){
+  screen.addEventListener(eventName,event=>{if(event.target!==playerNameInput)event.preventDefault();});
+}
 for(const surface of [canvas,$('touch-move'),$('touch-pedals')]){
   surface.addEventListener('touchmove',event=>{if(!modalKind&&event.cancelable)event.preventDefault();},{passive:false});
 }
@@ -4735,9 +4835,9 @@ $('doc').onclick=documentView;
 // Temporary mission selector. Remove this function and its boot call to retire it.
 function installMissionTesting(){
   if(location.protocol!=='file:'&&new URLSearchParams(location.search).get('teste')!=='1')return;
-  $('start').closest('.actions').insertAdjacentHTML('afterend','<div class="actions"><button id="preview-finale">Ver cena final</button></div>');
+  startForm.insertAdjacentHTML('afterend','<div class="actions"><button id="preview-finale">Ver cena final</button></div>');
   $('preview-finale').onclick=()=>launchWhenReady(()=>{
-    kickoff();
+    kickoff('',true);
     resetPhase(7);
     game.previewFinale=true;
     game.inspected=game.stock.length;
@@ -4752,13 +4852,13 @@ function installMissionTesting(){
     game.clock.since=null;
     complete();
   });
-  $('start').closest('.actions').insertAdjacentHTML('afterend',
+  startForm.insertAdjacentHTML('afterend',
     '<details class="test-missions"><summary>Selecionar missão para teste</summary><div>'+
     names.map((name,phase)=>'<button type="button" data-test-mission="'+phase+'">'+(phase+1)+' · '+name+'</button>').join('')+'</div></details>');
   $('modal').querySelectorAll('[data-test-mission]').forEach(button=>{
     button.onclick=()=>launchWhenReady(()=>{
       const phase=Number(button.dataset.testMission);
-      kickoff();
+      kickoff('',true);
       resetPhase(phase);
       game.testFrom=phase;
       if(phase>=2)game.rejected=true;
@@ -4801,7 +4901,7 @@ else{
   if(!graphics2d)throw new Error('Renderização indisponível');
   atlasPixels=atlasCanvas.getContext('2d').getImageData(0,0,atlasCanvas.width,atlasCanvas.height).data;
   for(const data of Object.values(batches))data.length=0;
-  $('start').closest('.actions').insertAdjacentHTML('afterend','<p class="compat muted">Modo gráfico de compatibilidade</p>');
+  startForm.insertAdjacentHTML('afterend','<p class="compat muted">Modo gráfico de compatibilidade</p>');
 }
 initFinalePortraits();
 gameReady=true;
