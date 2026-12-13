@@ -1962,16 +1962,23 @@ function levelSign(x,y,z,w,h,texture){
 }
 const pickingRows=[
   {min:mezzanine.left,max:pickingAisles[2].x-picking.width/2},
-  {min:pickingAisles[2].x+picking.width/2,max:pickingAisles[1].x-picking.width/2},
-  {min:pickingAisles[1].x+picking.width/2,max:pickingAisles[0].x-picking.width/2},
+  {min:pickingAisles[2].x+picking.width/2,max:pickingAisles[1].x-picking.width/2,rearPassage:true},
+  {min:pickingAisles[1].x+picking.width/2,max:pickingAisles[0].x-picking.width/2,rearPassage:true},
   {min:pickingAisles[0].x+picking.width/2,max:mezzanine.right},
 ];
+const pickingBayCount=8;
+function pickingShelfEnd(row,upper){
+  // Reserve one bay behind the two center racks at mezzanine level.
+  return picking.back-(upper&&row.rearPassage?picking.length/pickingBayCount:0);
+}
 function pickingShelf(row,upper){
   const {min,max}=row,dim=max-min,x=(min+max)/2;
-  const {front,back,length}=picking,mid=(front+back)/2,bay=length/8;
+  const {front}=picking,back=pickingShelfEnd(row,upper),length=back-front;
+  const bays=upper&&row.rearPassage?pickingBayCount-1:pickingBayCount;
+  const mid=(front+back)/2,bay=length/bays;
   const low=upper?2.24:.012,high=upper?4.86:2.02;
-  for(let i=0;i<=8;i++){
-    const z=front+.035+i*(length-.07)/8;
+  for(let i=0;i<=bays;i++){
+    const z=front+.035+i*(length-.07)/bays;
     for(const px of [min+.046,max-.046]){
       box(px,(low+high)/2,z,.056,high-low,.057,rack);
       box(px,low+.019,z,.071,.031,.121,darkFrame);
@@ -1984,15 +1991,16 @@ function pickingShelf(row,upper){
     box(x,y+.035,mid,dim-.04,.023,length-.041,mat('8e917c',9));
   }
   if(upper){
-    for(let i=0;i<32;i++){
-      const z=front+(i+.5)*length/32;
+    const boxes=bays*4;
+    for(let i=0;i<boxes;i++){
+      const z=front+(i+.5)*length/boxes;
       for(const [level,y] of levels.entries()){
         if((i+level*3)%12===0)continue;
         carton(x,y+.054,z,.323,.31+(i+level)%4*.09,dim*.78,Math.PI/2,(i+level)%4);
       }
     }
   }else{
-    for(let i=0;i<8;i++)box(x,.182,front+(i+.47)*bay,.038,.038,.13,yellow,Math.PI/2);
+    for(let i=0;i<bays;i++)box(x,.182,front+(i+.47)*bay,.038,.038,.13,yellow,Math.PI/2);
   }
 }
 function pickingBay(z){
