@@ -28,7 +28,6 @@
 .work-line,.check-row{display:block;padding:10px 12px;border:1px solid var(--line);border-radius:7px;background:#202d2a}
 .work-line p{font-size:.83rem;margin-top:3px;overflow-wrap:anywhere}.work-done{color:#89d8a4;font-weight:800}
 .work-note{margin-top:12px}.work-choices span{display:block;font-size:.84rem;margin-top:3px;overflow-wrap:anywhere}
-.work-feedback{color:#ffb48f;margin-top:8px}.work-feedback:empty{display:none}
 .work-form{display:grid;gap:9px;margin-top:14px}.work-form label:not(.check-row){font-weight:650;font-size:.91rem}
 .work-form input[type=number]{width:100%;margin-top:5px;display:block;background:#121b19;border:1px solid #647771;border-radius:6px;color:inherit;font:inherit;padding:.52rem .68rem}
 .work-form input:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
@@ -133,7 +132,7 @@ html,body{overscroll-behavior:none}
     <p>Acompanhe o caminho dos insumos no almoxarifado. Do Inbound ao Picking, prepare e libere uma ordem de produção.</p>
     <section class="intro-route" aria-labelledby="mission-list"><h2 id="mission-list">Missões</h2><ol class="sequence"><li><b>01</b> Recebimento</li><li><b>02</b> Conferência</li><li><b>03</b> Armazenamento</li><li><b>04</b> Transferência</li><li><b>05</b> Ordem de Produção</li><li><b>06</b> Inspeção</li><li><b>07</b> Respolagem</li><li><b>08</b> Liberação</li></ol></section>
     <div class="actions"><button class="primary" id="start" disabled>Carregando cenário</button></div>
-    <p class="touch-tip">Direção à esquerda · Velocidade à direita · Arraste para olhar</p>
+    <p class="touch-tip">Segure ↑ e deslize para olhar. Use o botão à direita para andar rápido.</p>
   </section>
 </div>
 </main>
@@ -2339,7 +2338,7 @@ const palletWidth=1.08, palletDepth=.78, palletTop=.228;
 const cartonSide=.249;
 const receivingPath=[
   [-5.72,-2.62,.66],[-3.18,-2.62,.53],[-4.35,-.83,.42],[-4.40,2.37,.96],
-  [-4.36,12.07,1.05],[-4.27,17.65,.72],[-5.49,17.63,.65],dock,
+  [-4.36,11.60,1.05],dock,
 ];
 // The floor joints are visible ahead of the load and kick harder at higher speed.
 const floorJoints=[3.35,8.44,12.72];
@@ -2453,11 +2452,11 @@ function chooseWorkMaterial(item,place,onCorrect){
     '<button type="button" data-material="'+index+'"><strong class="address">'+code+'</strong><span>'+desc+'</span></button>').join('');
   showModal('document','Localizar material','<div class="caps">'+place+'</div><h2>Identifique o material</h2>'+
     '<p>Compare as etiquetas com '+(game.phase===3?'a OT':'a OP')+'.</p><div class="quiz work-choices">'+buttons+
-    '</div><p id="work-feedback" class="work-feedback small" role="status"></p><div class="actions">'+
+    '</div><div class="actions">'+
     '<button id="work-doc">Consultar '+(game.phase===3?'OT':'OP')+'</button><button id="resume">Voltar</button></div>');
   $('modal').querySelectorAll('[data-material]').forEach(button=>button.onclick=()=>{
     if(item.options[Number(button.dataset.material)][0]!==item.code){
-      $('work-feedback').textContent='Código diferente da ordem. Confira e tente novamente.';
+      retry(['Material incorreto','O código selecionado difere do documento. Consulte '+(game.phase===3?'a OT':'a OP')+' na nova tentativa.']);
       return;
     }
     onCorrect(item);
@@ -2492,13 +2491,13 @@ function selectPicking(){
 function confirmCones(item){
   showModal('document','Retirar cones','<div class="caps">'+pickingStops[item.kind].location+'</div><h2>Retire '+item.name.toLowerCase()+'</h2>'+
     '<p><strong class="address">'+item.code+'</strong> · Quantidade solicitada '+countText(item.kind,item.required)+'</p>'+
-    '<form id="work-form" class="work-form"><label>Quantos cones você retirou?<input id="cone-count" type="number" inputmode="numeric" min="1" max="'+item.quantity+'" required></label>'+
-    '<p class="work-feedback small" id="work-feedback" role="status"></p><div class="actions"><button type="submit" class="primary">Adicionar à OP</button>'+
+    '<form id="work-form" class="work-form"><label>Quantos cones você retirou?<input id="cone-count" type="number" inputmode="numeric" step="any" required></label>'+
+    '<div class="actions"><button type="submit" class="primary">Adicionar à OP</button>'+
     '<button type="button" id="resume">Voltar</button></div></form>');
   $('work-form').onsubmit=event=>{
     event.preventDefault();
     if($('cone-count').valueAsNumber!==item.required){
-      $('work-feedback').textContent='Essa quantidade difere da OP.';
+      retry(['Quantidade incorreta','A quantidade de cones informada difere da OP.']);
       return;
     }
     addToOrder(item,item.required);
@@ -2528,7 +2527,6 @@ function countLabels(){
     $('label-grid').setAttribute('aria-label',countText(item.kind,count)+' na bancada');
     $('label-count').textContent=count+' / '+item.required+' etiquetas';
     $('label-remove').disabled=count===0;
-    $('label-confirm').disabled=count!==item.required;
     $('label-one').disabled=count>=item.required+5;
     $('label-five').disabled=count+5>item.required+5;
   }
@@ -2539,7 +2537,10 @@ function countLabels(){
   $('label-remove').onclick=()=>adjust(-1);
   $('label-one').onclick=()=>adjust(1);
   $('label-five').onclick=()=>adjust(5);
-  $('label-confirm').onclick=()=>{if(work.labels===item.required)addToOrder(item,work.labels);};
+  $('label-confirm').onclick=()=>{
+    if(work.labels===item.required)addToOrder(item,work.labels);
+    else retry(['Quantidade incorreta','A contagem de etiquetas difere da OP.']);
+  };
   $('resume').onclick=closeModal;
   update();
 }
@@ -2633,16 +2634,16 @@ function rewindOrder(){
 function releaseOrder(){
   const work=game.work;
   const fields=work.items.map(item=>'<label>'+item.name+' · '+(item.kind==='etiqueta'?'etiquetas':'cones')+
-    '<input id="release-'+item.kind+'" type="number" min="1" step="1" inputmode="numeric" required></label>').join('');
+    '<input id="release-'+item.kind+'" type="number" step="any" inputmode="numeric" required></label>').join('');
   showModal('document','Liberação da OP','<div class="caps">Liberação</div><h2>Registre a saída</h2>'+
     '<p>Informe as quantidades da ordem pronta. Considere os cones após a respolagem.</p>'+
-    '<form id="work-form" class="work-form">'+fields+'<p id="work-feedback" class="small work-feedback" role="status"></p>'+
+    '<form id="work-form" class="work-form">'+fields+
     '<div class="actions"><button type="submit" class="primary">Finalizar liberação</button><button type="button" id="resume">Voltar</button></div></form>');
   $('work-form').onsubmit=event=>{
     event.preventDefault();
     const wrong=work.items.find(item=>$('release-'+item.kind).valueAsNumber!==work.kit[item.kind].quantity);
     if(wrong){
-      $('work-feedback').textContent='Confira a quantidade de '+wrong.name.toLowerCase()+' antes de liberar.';
+      retry(['Quantidade incorreta','A quantidade de '+wrong.name.toLowerCase()+' informada difere da ordem pronta.']);
       return;
     }
     complete();
@@ -3113,7 +3114,7 @@ function pause(){
   $('restart').onclick=()=>{resetPhase(game.phase);closeModal();};
 }
 
-function closestRack(){
+function closestRack(destination=null){
   let best=null;
   for(const row of inbound.rows){
     const dx=(player.x-row.x)*row.face;
@@ -3121,6 +3122,7 @@ function closestRack(){
     const width=(inbound.back-row.front)/inbound.bayCount;
     const bay=Math.floor((player.z-row.front)/width);
     if(bay<0||bay>=inbound.bayCount||bay*5>=row.max)continue;
+    if(destination&&(row.letter!==destination.row||bay!==Math.floor((destination.number-1)/5)))continue;
     if(!best||dx<best.dx)best={row,bay,dx};
   }
   return best;
@@ -3169,8 +3171,9 @@ function descend(){
 }
 function levelMenu(target){
   const {row,bay}=target;
-  const numbers=heights.map((_,i)=>bay*5+i+1).filter(n=>n<=row.max);
-  showModal('levels','Selecionar endereço',`<div class="caps">Armazenamento · Corredor ${row.letter} · Módulo ${bay+1}</div><h2>Endereçar caixa</h2><p>${game.stock[game.cargo].name} · Selecione o endereço desta prateleira.</p><div class="quiz">${numbers.map((n,i)=>`<button data-level="${n}">Nível ${i+1} · <strong class="address">${address(row.letter,n)}</strong></button>`).join('')}</div><div class="actions"><button id="resume">Voltar</button></div>`);
+  const item=game.stock[game.cargo];
+  const numbers=game.mode==='fork'?[item.number]:heights.map((_,i)=>bay*5+i+1).filter(n=>n<=row.max);
+  showModal('levels','Selecionar endereço',`<div class="caps">Armazenamento · Corredor ${row.letter} · Módulo ${bay+1}</div><h2>Endereçar caixa</h2><p>${game.stock[game.cargo].name} · Selecione o endereço desta prateleira.</p><div class="quiz">${numbers.map(n=>`<button data-level="${n}">Nível ${(n-1)%5+1} · <strong class="address">${address(row.letter,n)}</strong></button>`).join('')}</div><div class="actions"><button id="resume">Voltar</button></div>`);
   $('modal').querySelectorAll('[data-level]').forEach(button=>button.onclick=()=>storeBox(row.letter,Number(button.dataset.level)));
   $('resume').onclick=closeModal;
 }
@@ -3232,7 +3235,7 @@ function action(){
     if(game.mode==='walk'&&!game.climbing&&item.method==='Empilhadeira'&&near([game.fork.x,game.fork.z],1.55))return ['Carregar empilhadeira',mountFork];
     if(game.climbing)return player.elevation>=1.40?['Selecionar endereço',()=>levelMenu(ladderSlot)]:null;
     if(game.mode==='walk'&&item.method==='Escada'&&near(ladderEntry,.66))return ['Subir na escada',climb];
-    const rackTarget=closestRack();
+    const rackTarget=closestRack(game.mode==='fork'?item:null);
     if(rackTarget){
       if(game.mode==='fork'&&game.fork.target===0)return ['Elevar garfos',()=>raiseFork(rackTarget)];
       if(game.mode==='fork'&&game.fork.lift<4.45)return null;
@@ -3651,7 +3654,7 @@ function updateHud(vp){
       detail=parked?'Pare na área verde para entregar automaticamente.':
         point===dock?'Pare com o palete dentro da área amarela.':
         routeIndex<3?'Alinhe a carga para passar pelo portão.':
-        routeIndex<6?'Reduza nas juntas do piso e antes das curvas.':'Contorne a área de entrega.';
+        'Reduza nas juntas do piso e antes das curvas.';
       note=`Trajeto de ${Math.round(receivingDistance)} m · ${runTime(game.receivingTime)}`;
     }
   }else if(game.phase===1){
@@ -3959,12 +3962,16 @@ canvas.addEventListener('pointerdown',event=>{
   dragging={id:event.pointerId,x:event.clientX,y:event.clientY};
   canvas.setPointerCapture(event.pointerId);
 });
+function steerView(dx,dy,sensitivity){
+  if(modalKind||game.dropStart||(game.mode==='fork'&&game.fork.target>0))return;
+  const turn=-dx*sensitivity;
+  if(game.mode==='walk')player.yaw+=turn;
+  else pointerSteer=clamp(pointerSteer+turn,-.70,.70);
+  player.pitch=clamp(player.pitch-dy*sensitivity,-1.14,.84);
+}
 canvas.addEventListener('pointermove',event=>{
-  if(dragging?.id!==event.pointerId||modalKind||game.dropStart||(game.mode==='fork'&&game.fork.target>0))return;
-  const dx=-(event.clientX-dragging.x)*.0048;
-  if(game.mode==='walk')player.yaw+=dx;
-  else pointerSteer=clamp(pointerSteer+dx,-.70,.70);
-  player.pitch=clamp(player.pitch-(event.clientY-dragging.y)*.005,-1.14,.84);
+  if(dragging?.id!==event.pointerId)return;
+  steerView(event.clientX-dragging.x,event.clientY-dragging.y,.0048);
   dragging.x=event.clientX;
   dragging.y=event.clientY;
 });
@@ -3976,15 +3983,29 @@ for(const surface of [canvas,$('touch-move'),$('touch-pedals')]){
   surface.addEventListener('touchmove',event=>{if(!modalKind&&event.cancelable)event.preventDefault();},{passive:false});
 }
 $('touch').querySelectorAll('button').forEach(button=>{
+  const code=button.dataset.key;
+  const canLook=code==='KeyW'||code==='KeyS';
+  let look=null;
   button.onpointerdown=event=>{
     event.preventDefault();
     button.setPointerCapture(event.pointerId);
-    touchKeys.set(button.dataset.key,event.pointerId);
+    touchKeys.set(code,event.pointerId);
+    if(canLook)look={x:event.clientX,y:event.clientY,moved:false};
     button.classList.add('held');
   };
+  if(canLook)button.onpointermove=event=>{
+    if(!look||touchKeys.get(code)!==event.pointerId)return;
+    const dx=event.clientX-look.x,dy=event.clientY-look.y;
+    if(!look.moved&&Math.hypot(dx,dy)<7)return;
+    look.moved=true;
+    steerView(dx,dy,.011);
+    look.x=event.clientX;
+    look.y=event.clientY;
+  };
   button.onlostpointercapture=button.onpointerup=button.onpointercancel=event=>{
-    if(touchKeys.get(button.dataset.key)===event.pointerId){
-      touchKeys.delete(button.dataset.key);
+    if(touchKeys.get(code)===event.pointerId){
+      touchKeys.delete(code);
+      look=null;
       button.classList.remove('held');
     }
   };
