@@ -312,11 +312,11 @@ const ladderOffset=(inbound.depth+rollingLadderWidth)/2+.15;
 const ladder=[ladderSlot.row.x+ladderSlot.row.face*ladderOffset,ladderSlot.z+.53];
 const ladderEntry=[ladder[0],ladder[1]+1.10];
 const ladderPlatform=[ladder[0]+.16,ladder[1]-.70];
-const assistantDesk={x:-6.45,z:inbound.main.z-.815};
+const assistantDesk={x:-6.75,z:inbound.main.z-.815};
 const productionAccess={x:-1.00,z:rearZ(16.44),shift:-.74};
 const checked=[[-7.02,14.67],[-7.02,15.28],[-7.02,15.89],[-7.02,16.50]];
 const checkTableHeight=.84;
-const quarantine=[assistantDesk.x+.71,assistantDesk.z+.34];
+const quarantine=[-5.74,inbound.main.z-.475];
 const views = {
   overview: { name: 'Visão geral', eye: [-35.6, 32.0, 45.8], target: [.0, .40, 21.3], fov: 38 },
   entry: { name: 'Entrada', eye: [-4.59, 1.68, -4.71], target: [-3.67, 2.05, 2.88], fov: 58 },
@@ -1102,7 +1102,7 @@ function carton(x,y,z,w,h,d,angle=0,variant=0){
   const p=transform([0,h*.59,d/2+.006],[x,y,z],angle);
   flatSign(...p,Math.min(w*.27,.12),.064,sign.label,angle);
 }
-function worktable(x,z,w,d,height,angle=0,admin=false,base=0){
+function worktable(x,z,w,d,height,angle=0,admin=false,base=0,drawerFacing=1){
   if(base===0)addObstacle(x,z,w,d,angle);
   const local=(a,y,b,ww,hh,dd,m)=>{
     const point=transform([a,y,b],[x,base,z],angle);
@@ -1115,10 +1115,10 @@ function worktable(x,z,w,d,height,angle=0,admin=false,base=0){
     if(admin){
       local(px,(height-.06)/2,0,.032,height-.065,d-.064,ivory);
       if(side===1){
-        local(px-.15,height-.226,-.017,.33,.32,d-.105,ivory);
+        local(px-.15,height-.226,-.017*drawerFacing,.33,.32,d-.105,ivory);
         for(const drawer of [0,1]){
-          local(px-.162,height-.171-drawer*.125,d*.48-.055,.30,.108,.024,equipment);
-          local(px-.162,height-.162-drawer*.125,d*.49-.039,.09,.014,.024,zinc);
+          local(px-.162,height-.171-drawer*.125,(d*.48-.055)*drawerFacing,.30,.108,.024,equipment);
+          local(px-.162,height-.162-drawer*.125,(d*.49-.039)*drawerFacing,.09,.014,.024,zinc);
         }
       }
     }else{
@@ -1129,7 +1129,7 @@ function worktable(x,z,w,d,height,angle=0,admin=false,base=0){
       local(px,.052,d*.46,.127,.07,.106,darkFrame);
     }
   }
-  local(0,admin?.31:.18,admin?-d*.29:0,w-.23,.054,.072,admin?ivory:equipment);
+  local(0,admin?.31:.18,admin?-d*.29*drawerFacing:0,w-.23,.054,.072,admin?ivory:equipment);
   if(base===0)shadowAt(x,z,w+.25,d+.27,angle);
 }
 function monitor(x,z,y,w,texture=sign.screen,angle=0){
@@ -1789,14 +1789,16 @@ function conferenceModule(){
     worktable(checked[i][0],(checked[i][1]+checked[i+1][1])/2,1.20,.65,checkTableHeight,Math.PI/2);
   }
   const {x:deskX,z:deskZ}=assistantDesk;
-  worktable(deskX,deskZ,1.43,.65,.76,Math.PI/2,true);
+  worktable(deskX,deskZ,1.43,.65,.76,Math.PI/2,true,0,-1);
   monitor(deskX+.01,deskZ-.04,.76,.39,sign.screen,-Math.PI/2);
   printer(deskX-.23,.76,deskZ+.50,false);
   officeChair(deskX-.57,deskZ+.08,Math.PI/2);
   orderCage(...quarantine,'empty',null,true);
-  wallFan([deskX-.20,1.40,deskZ+.78],Math.PI/2,.268);
-  box(deskX-.28,.63,deskZ+.78,.037,1.26,.04,darkFrame);
-  for(const a of [0,Math.PI/2])box(deskX-.28,.025,deskZ+.67,.30,.044,.056,darkFrame,a);
+  const fanX=deskX+.46,fanZ=deskZ+.51;
+  wallFan([fanX,1.40,fanZ],Math.PI/2,.268);
+  box(fanX,.63,fanZ,.037,1.26,.04,darkFrame);
+  box(fanX,.025,fanZ,.16,.044,.22,darkFrame);
+  addObstacle(fanX,fanZ,.16,.22);
 
   const {x:accessX,z:accessZ,shift}=productionAccess;
   stopBoard(accessX,rearZ(14.76),-Math.PI/2);
