@@ -99,6 +99,32 @@ html,body{overscroll-behavior:none}
   .intro .modal{margin:0;width:min(58%,420px)}
   .intro h1{font-size:clamp(2.7rem,7vw,4.2rem)}
 }
+.hud-top{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.hud-top .progress{flex:1;margin:0;min-width:0}
+.hud-top .progress i{flex:1;max-width:24px;min-width:0}
+#run-clock{color:var(--amber);font:700 .78rem ui-monospace,monospace;white-space:nowrap}
+#overlay.finale,#overlay.complete{place-items:end start;padding:clamp(10px,3vw,32px);background:linear-gradient(0deg,#071111d4,transparent 63%)}
+#overlay.finale .modal{margin:0;width:auto;max-width:100%;background:transparent;border:none;box-shadow:none;padding:0}
+.finale .modal p{font-weight:850;font-size:clamp(1.4rem,4vw,2rem);margin-bottom:8px;color:#fff3d4}
+#overlay.complete .modal{margin:0;width:min(100%,500px);padding:clamp(12px,2vw,22px);background:#14211ff2}
+.result-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.result-head h2{font-size:clamp(1.16rem,2.9vw,1.85rem);margin:.22rem 0}
+.result-clock{display:grid;justify-items:end;flex-shrink:0}
+.result-clock span{font-size:.69rem;color:#c2d4ce}
+.result-clock strong{font:800 clamp(1.25rem,3vw,1.95rem) ui-monospace,monospace;color:var(--amber)}
+.result-stats{margin:10px 0 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px}
+.result-stats div{display:flex;gap:6px;align-items:center;justify-content:space-between;padding:5px 0;border-bottom:1px solid #afc6bf32;animation:result-in .38s ease-out both;animation-delay:calc(.18s + var(--stat)*.21s)}
+.result-stats dt{font-size:clamp(.68rem,2vw,.84rem);line-height:1.16;color:#dcebe6}
+.result-stats dd{margin:0;color:#f4d483;font:750 .86rem ui-monospace,monospace}
+.complete .actions{margin-top:11px}
+.test-missions{margin-top:12px;color:#e1e9e4;font-size:.87rem}
+.test-missions>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:6px}
+.test-missions button{min-height:38px;padding:.3rem .45rem;text-align:left;font-size:.73rem}
+@keyframes result-in{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:700px){
+  #overlay.complete,#overlay.finale{padding-bottom:max(10px,env(safe-area-inset-bottom));place-items:end center}
+}
+@media(prefers-reduced-motion:reduce){.result-stats div{animation:none}}
 </style>
 </head>
 <body>
@@ -106,7 +132,7 @@ html,body{overscroll-behavior:none}
 <canvas id="scene" aria-label="Cenário 3D do Almoxarifado SLMB"></canvas>
 <div id="hud" hidden>
   <section class="hud-card">
-    <div class="progress" id="progress" aria-hidden="true"></div>
+    <div class="hud-top"><div class="progress" id="progress" aria-hidden="true"></div><time id="run-clock" aria-label="Tempo da partida">00:00</time></div>
     <div class="caps amber" id="stage"></div><h2 id="objective"></h2><p id="detail" class="muted"></p>
     <div id="equipment" class="small" hidden></div>
     <div id="stability" hidden><div class="small" id="stability-label">Estabilidade da carga</div><div class="meter"><i id="meter"></i></div></div>
@@ -2653,6 +2679,157 @@ function releaseOrder(){
 
 const card=mat('ae8357',8), inner=mat('775435',8), liftPaint=mat('e8bc24',9), orange=mat('e0af47',5);
 const greenGlow=mat('65b087',5);
+const managementModels=[
+  {skin:'ba805c',hair:'221b19',beard:'30211c',shirt:'e1d9c5',pants:'34464d',pattern:true,z:4.83},
+  {skin:'cb9272',hair:'3c2b24',beard:'503429',shirt:'a76535',pants:'48494e',pattern:false,z:5.56},
+];
+const finaleX=-5.10, finaleZ=5.18;
+const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const mix=(a,b,t)=>a.map((value,i)=>value+(b[i]-value)*t);
+const smooth=t=>t*t*(3-2*t);
+
+function makeManagerMeshes(){
+  managementModels.forEach((profile,i)=>{
+    const skin=mat(profile.skin),hair=mat(profile.hair),beard=mat(profile.beard);
+    const shirt=mat(profile.shirt,3),pants=mat(profile.pants,3),shoe=mat('242b2d',9);
+    const ink=mat('332925'),teeth=mat('f2ebdc');
+    const part=(name,build)=>mesh('manager'+i+name,build);
+    part('head',()=>{
+      box(0,.123,0,.226,.284,.208,skin);
+      box(0,.067,.012,.195,.180,.205,skin);
+      for(const side of [-1,1]){
+        box(side*.115,.129,0,.037,.071,.065,skin);
+        box(side*.108,.226,-.010,.031,.095,.18,hair);
+      }
+      box(0,.270,-.015,.234,.060,.215,hair,0,-.12);
+      box(i===0?-.048:.049,.245,.083,.143,.038,.068,hair,0,0);
+      box(0,.160,-.090,.227,.230,.041,hair);
+      for(const side of [-1,1]){
+        const wink=i===1&&side===1;
+        box(side*.051,.166,.106,.045,.012,.011,hair,side*.05);
+        box(side*.050,.138,.108,.035,wink?.007:.017,.008,wink?ink:ivory);
+        if(!wink)box(side*.046,.138,.113,.014,.021,.008,ink);
+        box(side*.059,.078,.102,.042,.046,.023,beard,0,side*.13);
+      }
+      box(0,.111,.113,.031,.025,.034,skin);
+      box(0,.077,.111,.085,.015,.013,beard);
+      box(0,.050,.110,.075,.022,.015,ink);
+      box(0,.056,.119,.061,.009,.005,teeth);
+      box(0,.024,.100,i===0?.144:.086,.041,.028,beard);
+    });
+    part('torso',()=>{
+      box(0,.239,0,.398,.429,.222,shirt);
+      box(0,.217,0,.332,.426,.229,shirt);
+      box(0,.461,0,.110,.091,.109,skin);
+      if(profile.pattern){
+        const line=mat('515653',3),stripe=mat('aaa696',3);
+        for(let x=-.15;x<=.16;x+=.068)box(x,.238,.117,.012,.405,.004,line);
+        for(let y=.069;y<=.425;y+=.059)box(0,y,.117,.373,.013,.004,stripe);
+        beam([-.101,.444,.122],[-.032,.268,.126],.019,mat('264a68'));
+        beam([.092,.441,.123],[.022,.269,.126],.019,mat('264a68'));
+        box(-.006,.233,.125,.069,.086,.009,ivory);
+      }else{
+        box(0,.385,-.105,.187,.156,.111,mat('935630',3));
+        box(0,.136,.118,.191,.117,.020,mat('b77848',3));
+        for(const side of [-1,1])box(side*.045,.343,.123,.012,.141,.012,mat('e1bc8e',3));
+      }
+    });
+    part('arm',()=>box(0,-.132,0,.096,.28,.103,shirt));
+    part('forearm',()=>{
+      box(0,-.099,0,.085,.205,.092,shirt);
+      box(0,-.222,.004,.075,.079,.073,skin);
+    });
+    part('leg',()=>box(0,-.191,0,.141,.718,.146,pants));
+    part('shoe',()=>box(0,.046,.047,.147,.093,.267,shoe));
+  });
+}
+function drawManagers(now){
+  const time=Math.max(0,(now-game.finale.started)/1000);
+  const reveal=clamp(time-.72,0,1);
+  managementModels.forEach((manager,i)=>{
+    const beat=time*7.3+i*.9;
+    const dance=reduceMotion?0:reveal;
+    const sway=Math.sin(beat)*.069*dance;
+    const jump=Math.abs(Math.sin(beat*.51))*.083*dance;
+    const x=finaleX,z=manager.z+sway;
+    const yaw=Math.PI/2+Math.sin(beat*.50)*.25*dance;
+    const prefix='manager'+i;
+    const part=(name,dx,y,dz,pitch=0,roll=0)=>{
+      const [px,pz]=localPoint(x,z,yaw,dx,dz);
+      object(prefix+name,px,y+jump,pz,yaw,pitch,roll);
+    };
+    part('torso',0,.739,0,0,sway*.85);
+    part('head',0,1.243,0,Math.sin(beat)*.06*dance,sway);
+    for(const side of [-1,1]){
+      const step=Math.sin(beat*.61+side*1.4)*dance;
+      part('leg',side*.091,.572,0,step*.22);
+      part('shoe',side*.091,Math.max(0,step*.066),step*.085);
+      const cheer=.97+Math.sin(beat+side*1.2)*.72;
+      const upper=side*(.21+cheer*dance);
+      const lower=upper+side*.50*dance;
+      const shoulderX=side*.209,shoulderY=1.119;
+      part('arm',shoulderX,shoulderY,0,0,upper);
+      part('forearm',shoulderX+Math.sin(upper)*.263,shoulderY-Math.cos(upper)*.263,0,0,lower);
+    }
+  });
+}
+
+function startRunClock(now=performance.now()){
+  if(game.clock.since===null)game.clock.since=now;
+}
+function stopRunClock(now=performance.now()){
+  if(game.clock.since===null)return;
+  game.clock.elapsed+=now-game.clock.since;
+  game.clock.since=null;
+}
+function clockText(now=performance.now()){
+  const ms=game.clock.elapsed+(game.clock.since===null?0:now-game.clock.since);
+  const seconds=Math.floor(Math.max(0,ms)/1000);
+  return String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
+}
+
+function complete(){
+  stopRunClock();
+  game.phase=names.length;
+  game.finale={
+    started:performance.now(),
+    eye:[visual.x,visual.eye,visual.z],
+    yaw:visual.yaw,
+    pitch:visual.pitch,
+  };
+  showModal('finale','Comemoração da equipe','<p>OP liberada!</p>'+
+    '<button id="show-results" class="quiet">Ver resultado</button>');
+  $('show-results').onclick=showResults;
+  if(reduceMotion)showResults();
+}
+function showResults(){
+  const stats=[
+    ['Materiais conferidos',game.inspected],
+    ['Materiais armazenados',game.testFrom>2?0:game.stored.size],
+    ['Materiais transferidos',game.testFrom>3?0:game.work.transferred],
+    ['Etiquetas contadas',game.testFrom>4?0:(game.work.kit.etiqueta?.quantity??0)],
+    ['Cones respolados',game.testFrom>6?0:game.work.cones.filter(length=>length===coneLength).length],
+    ['Ordem liberada',1],
+  ];
+  const visibleStats=game.testFrom?stats.filter(([,value])=>value>0):stats;
+  const rows=visibleStats.map(([label,value],i)=>'<div style="--stat:'+i+'"><dt>'+label+'</dt><dd>'+value+'</dd></div>').join('');
+  const designation=game.testFrom?'Teste · '+names[game.testFrom]:'Operação concluída';
+  showModal('complete','Resultado da operação','<div class="result-head"><div><div class="caps">'+designation+'</div>'+
+    '<h2>Parabéns pela liberação!</h2></div><div class="result-clock"><span>Tempo final</span><strong>'+clockText()+'</strong></div></div>'+
+    '<dl class="result-stats">'+rows+'</dl><div class="actions"><button class="primary" id="again">Reiniciar o jogo</button></div>');
+  $('again').onclick=()=>kickoff();
+}
+
+function finaleCamera(now,portrait){
+  const {started,eye,yaw,pitch}=game.finale;
+  const progress=reduceMotion?1:clamp((now-started)/1720,0,1);
+  const t=smooth(progress);
+  const initial=add(eye,scale([Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)],3));
+  const arrive=portrait?[-2.57,1.57,5.18]:[-2.65,1.59,5.18];
+  const frame=portrait?[finaleX,.77,finaleZ]:[finaleX,.93,finaleZ];
+  return {eye:mix(eye,arrive,t),target:mix(initial,frame,t),fov:(portrait?75:64)*(1-t)+(portrait?76:49)*t};
+}
+
 function mesh(name,make){
   currentBatch=name;
   batches[name]=[];
@@ -2681,6 +2858,7 @@ function cartonContents(kind){
   }
 }
 function makeGameMeshes(){
+  makeManagerMeshes();
   const rubber=mat('26282a',9), actuator=mat('b94e33',9), tread=mat('50534e',9);
   function tiller(pivot,grip){
     beam(pivot,grip,.078,liftPaint);
@@ -2805,6 +2983,7 @@ function object(name,x,y,z,yaw=0,pitch=0,roll=0){
   drawBatch(name);
 }
 function drawGameObjects(){
+  if(game.finale)drawManagers(performance.now());
   if(game.phase===0){
     const {x,z,yaw}=game.jack;
     object('jack',x,0,z,yaw);
@@ -2904,7 +3083,7 @@ function newJack(){
   };
 }
 function newGame(){
-  return {stock:[],accepted:[],work:null,running:false,phase:0,mode:'walk',inspect:0,inspectCamera:false,cargo:null,rejected:false,stored:new Set(),
+  return {stock:[],accepted:[],work:null,running:false,phase:0,mode:'walk',clock:{elapsed:0,since:null},finale:null,testFrom:0,inspected:0,inspect:0,inspectCamera:false,cargo:null,rejected:false,stored:new Set(),
     jack:newJack(),fork:{x:forkHome[0],z:forkHome[1],yaw:forkYaw,lift:0,target:0},
     vx:0,vz:0,speed:0,drive:0,steer:0,dropStart:0,receivingTime:0,dockHold:0,
     retries:names.map(()=>0),elapsed:0,mezzExplore:false,climbing:false,elevationGoal:0};
@@ -2954,12 +3133,13 @@ function showModal(kind,label,html){
   clearInputs();
   $('hud').hidden=true;
   $('overlay').hidden=false;
-  $('overlay').className=['inspect','rewind'].includes(kind)?kind:'';
+  $('overlay').className=['inspect','rewind','finale','complete'].includes(kind)?kind:'';
   $('modal').setAttribute('aria-label',label);
   $('modal').innerHTML=html;
   $('modal').querySelector('button')?.focus({preventScroll:true});
 }
 function closeModal(){
+  if(modalKind==='pause')startRunClock();
   activeWinder=-1;
   modalKind='';
   game.inspectCamera=false;
@@ -2972,6 +3152,7 @@ function kickoff(){
   game.running=true;
   resetPhase(0);
   closeModal();
+  startRunClock();
 }
 function resetPhase(phase){
   game.phase=phase;
@@ -2992,6 +3173,7 @@ function resetPhase(phase){
     game.jack=newJack();
     teleport(...startPoint,startYaw,startPitch);
   }else if(phase===1){
+    game.inspected=0;
     game.inspect=0;
     game.rejected=false;
     teleport(-5.42,14.80,-Math.PI/2);
@@ -3046,16 +3228,6 @@ function advance(){
   $('next').onclick=()=>{resetPhase(phase);closeModal();};
   if(replay)$('replay').onclick=()=>{resetPhase(0);mountJack();closeModal();};
 }
-function complete(){
-  game.phase=names.length;
-  const summary=game.work.items.map(item=>{
-    const qty=game.work.kit[item.kind].quantity;
-    return '<p><span>'+item.name+' · '+item.code+'</span><strong>'+countText(item.kind,qty)+'</strong></p>';
-  }).join('');
-  showModal('complete','Liberação registrada','<div class="caps">Liberação</div><h2>Liberação registrada</h2>'+
-    '<div class="results">'+summary+'</div><div class="actions"><button id="again">Jogar novamente</button></div>');
-  $('again').onclick=kickoff;
-}
 function fields(item,quantity){
   return `<dl><dt>Código</dt><dd>${item.code}</dd><dt>Descrição</dt><dd>${item.desc}</dd>${item.color?`<dt>Cor</dt><dd>${item.color}</dd>`:''}<dt>Quantidade</dt><dd>${quantity}</dd></dl>`;
 }
@@ -3092,6 +3264,7 @@ function quiz(){
   });
 }
 function nextBox(){
+  game.inspected++;
   game.inspectCamera=false;
   if(game.inspect===game.stock.length-1){advance();return;}
   game.inspect++;
@@ -3109,7 +3282,8 @@ function activeDocument(){
   return '';
 }
 function pause(){
-  showModal('pause','Jogo pausado',`<div class="caps">${names[game.phase]}</div><h2>Jogo pausado</h2><p><kbd>W A S D</kbd> Movimente-se · <kbd>← →</kbd> Vire a câmera</p><p>Arraste no cenário para olhar · <kbd>E</kbd> Interaja · <kbd>Shift</kbd> Ande rápido a pé ou acelere o equipamento</p><p>Nos equipamentos, <kbd>A D</kbd> ou <kbd>← →</kbd> viram e <kbd>Espaço</kbd> freia.</p><p><kbd>N</kbd> Consulte a NF, OT ou OP · <kbd>Esc</kbd> Pause ou retome</p><div class="actions"><button class="primary" id="resume">Continuar</button><button id="restart">Reiniciar missão</button></div>`);
+  stopRunClock();
+  showModal('pause','Jogo pausado',`<div class="caps">${names[game.phase]}</div><h2>Jogo pausado</h2><p>Tempo da partida <strong>${clockText()}</strong></p><p><kbd>W A S D</kbd> Movimente-se · <kbd>← →</kbd> Vire a câmera</p><p>Arraste no cenário para olhar · <kbd>E</kbd> Interaja · <kbd>Shift</kbd> Ande rápido a pé ou acelere o equipamento</p><p>Nos equipamentos, <kbd>A D</kbd> ou <kbd>← →</kbd> viram e <kbd>Espaço</kbd> freia.</p><p><kbd>N</kbd> Consulte a NF, OT ou OP · <kbd>Esc</kbd> Pause ou retome</p><div class="actions"><button class="primary" id="resume">Continuar</button><button id="restart">Reiniciar missão</button></div>`);
   $('resume').onclick=closeModal;
   $('restart').onclick=()=>{resetPhase(game.phase);closeModal();};
 }
@@ -3643,6 +3817,8 @@ function move(dt){
 
 function updateHud(vp){
   if(modalKind)return;
+  const elapsed=clockText();
+  if($('run-clock').textContent!==elapsed)$('run-clock').textContent=elapsed;
   const path=route(), point=path[0];
   const equipment=$('equipment'), stability=$('stability');
   const active=game.cargo===null?null:game.stock[game.cargo];
@@ -3890,6 +4066,9 @@ function render(time){
     eye=portrait?[-25,22.,-28]:[-22,17.5,-19];
     target=portrait?[-.7,-3.5,14.5]:[-9.15,1.0,16.0];
     fov=portrait?45:43;
+  }else if(game.finale){
+    ({eye,target,fov}=finaleCamera(time,height>width));
+    if(modalKind==='finale'&&time-game.finale.started>=1830)showResults();
   }else if(modalKind==='rewind'){
     const compact=width<701;
     eye=[4.86,1.79,2.44];
@@ -4016,6 +4195,38 @@ $('touch').querySelectorAll('button').forEach(button=>{
 $('interact').onclick=interact;
 $('pause').onclick=pause;
 $('doc').onclick=documentView;
+// Temporary mission selector. Remove this function and its boot call to retire it.
+function installMissionTesting(){
+  if(new URLSearchParams(location.search).get('teste')!=='1')return;
+  $('start').closest('.actions').insertAdjacentHTML('afterend',
+    '<details class="test-missions"><summary>Selecionar missão para teste</summary><div>'+
+    names.map((name,phase)=>'<button type="button" data-test-mission="'+phase+'">'+(phase+1)+' · '+name+'</button>').join('')+'</div></details>');
+  $('modal').querySelectorAll('[data-test-mission]').forEach(button=>{
+    button.onclick=()=>{
+      const phase=Number(button.dataset.testMission);
+      kickoff();
+      resetPhase(phase);
+      game.testFrom=phase;
+      if(phase>=2)game.rejected=true;
+      if(phase>=3)game.stored=new Set(game.accepted);
+      if(phase>=4){
+        game.work.hasOT=true;
+        game.work.transferred=game.work.items.length;
+      }
+      if(phase>=5){
+        game.work.separated=game.work.items.length;
+        game.work.kit=Object.fromEntries(game.work.items.map(item=>[item.kind,{code:item.code,quantity:item.required}]));
+        game.work.labels=game.work.kit.etiqueta.quantity;
+        game.work.stage=['inspect','rewind','release'][phase-5];
+      }
+      if(phase===7){
+        game.work.cones.fill(coneLength);
+        game.work.kit.linha.quantity=orderCounts.linha+rewindCones;
+      }
+    };
+  });
+}
+
 try{
   makeGameMeshes();
   if(gl)initGL();
@@ -4029,6 +4240,7 @@ try{
   $('start').textContent='Iniciar operação';
   $('start').disabled=false;
   $('start').onclick=kickoff;
+  installMissionTesting();
   requestAnimationFrame(render);
 }catch(error){
   console.error(error);
