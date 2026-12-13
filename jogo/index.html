@@ -227,12 +227,180 @@ html,body{overscroll-behavior:none}
 </main>
 <script>
 'use strict';
+function createGameAudio(){
+  const preference='slmb-som-v1';
+  // Cardboard (425775) and reverse alarm (221927) from Freesound, CC0.
+  // The finale mixes applause and cheers (752709) with whistles (360620), also CC0.
+  const clips={
+    lift:[0,.63],box:[.75,.58],metal:[1.45,.36],jack:[1.95,1.50],
+    fork:[3.60,1.50],rewind:[5.25,1.00],reverse:[6.40,.46],
+  };
+  const buffers=new Map();
+  let enabled=true,context,master,paused=false,trackName,music,pendingMusic,contextTransition;
+  let machineName,machine,lastMachineUpdate=0,lastMetal=-Infinity,lastReverse=-Infinity;
+  try{enabled=localStorage.getItem(preference)!=='off';}catch{}
+
+  function buffer(name){
+    if(!buffers.has(name)){
+      const decoded=fetch('audio/'+name+'.mp3').then(response=>{
+        if(!response.ok)throw new Error('Áudio indisponível');
+        return response.arrayBuffer();
+      }).then(bytes=>context.decodeAudioData(bytes)).catch(()=>null);
+      buffers.set(name,decoded);
+    }
+    return buffers.get(name);
+  }
+  function play(data,volume,{offset=0,duration,loop=false,rate=1,fade=.035}={}){
+    const node=context.createBufferSource(), gain=context.createGain();
+    const now=context.currentTime;
+    node.buffer=data;
+    node.loop=loop;
+    node.playbackRate.value=rate;
+    if(loop&&duration){
+      node.loopStart=offset;
+      node.loopEnd=offset+duration;
+    }
+    gain.gain.setValueAtTime(0,now);
+    gain.gain.linearRampToValueAtTime(volume,now+fade);
+    node.connect(gain);
+    gain.connect(master);
+    node.onended=()=>{node.disconnect();gain.disconnect();};
+    if(loop||!duration)node.start(now,offset);
+    else node.start(now,offset,duration);
+    return {node,gain};
+  }
+  function fadeOut(playing,seconds){
+    if(!playing)return;
+    const now=context.currentTime;
+    playing.gain.gain.cancelScheduledValues(now);
+    playing.gain.gain.setTargetAtTime(0,now,seconds/4);
+    try{playing.node.stop(now+seconds);}catch{}
+  }
+  const isSilent=()=>paused||document.hidden||!enabled;
+  function syncContext(){
+    if(!context)return;
+    const silent=isSilent();
+    master.gain.value=silent?0:.92;
+    if(contextTransition||(context.state==='running')===!silent)return;
+    // Coalesce changes if the player taps Pause and Continue during a transition.
+    contextTransition=(silent?context.suspend():context.resume()).catch(()=>{}).finally(()=>{
+      contextTransition=null;
+      if(silent!==isSilent())syncContext();
+    });
+  }
+  function ensureMusic(){
+    if(!context||!enabled||!trackName||pendingMusic)return;
+    const name=trackName, request={};
+    pendingMusic=request;
+    buffer(name).then(data=>{
+      if(!data||pendingMusic!==request)return;
+      music=play(data,name==='turno'?.28:.42,{loop:name==='turno',fade:.20});
+      // The final track plays once. It stays selected even after it ends.
+    }).catch(()=>{});
+  }
+  function unlock(){
+    if(!enabled)return;
+    if(!context){
+      const Audio=window.AudioContext||window.webkitAudioContext;
+      if(!Audio)return;
+      try{
+        const next=new Audio();
+        const output=next.createGain();
+        output.gain.value=.92;
+        output.connect(next.destination);
+        context=next;
+        master=output;
+      }catch{return;}
+      buffer('efeitos');
+      if(!trackName)buffer('turno');
+    }
+    syncContext();
+    ensureMusic();
+  }
+  function chooseMusic(name){
+    if(trackName===name)return;
+    trackName=name;
+    pendingMusic=null;
+    fadeOut(music,.22);
+    music=null;
+    ensureMusic();
+  }
+  function effect(name,volume=.44,rate=1){
+    if(!enabled||paused||document.hidden||context?.state!=='running')return;
+    const now=context.currentTime;
+    if(name==='metal'){
+      if(now-lastMetal<.11)return;
+      lastMetal=now;
+    }
+    const [offset,duration]=clips[name];
+    buffer('efeitos').then(data=>{
+      if(data&&enabled&&!paused&&!document.hidden&&context.state==='running'&&context.currentTime-now<.32){
+        play(data,volume,{offset,duration,rate,fade:.006});
+      }
+    }).catch(()=>{});
+  }
+  function setMachine(name,volume=0,rate=1,reversing=false){
+    if(!enabled||paused||document.hidden||context?.state!=='running')name=null;
+    if(name!==machineName){
+      fadeOut(machine,.11);
+      machine=null;
+      machineName=name;
+      if(name){
+        buffer('efeitos').then(data=>{
+          if(!data||machineName!==name||machine)return;
+          const [offset,duration]=clips[name];
+          machine=play(data,volume,{offset,duration,rate,loop:true,fade:.09});
+        }).catch(()=>{});
+      }
+    }
+    if(!name)return;
+    const now=context.currentTime;
+    if(machine&&now-lastMachineUpdate>.085){
+      machine.gain.gain.setTargetAtTime(volume,now,.085);
+      machine.node.playbackRate.setTargetAtTime(rate,now,.09);
+      lastMachineUpdate=now;
+    }
+    if(reversing&&now-lastReverse>.88){
+      effect('reverse',.22);
+      lastReverse=now;
+    }
+  }
+  function suspend(value){
+    paused=value;
+    if(value)setMachine(null);
+    syncContext();
+  }
+  function toggle(button){
+    enabled=!enabled;
+    try{localStorage.setItem(preference,enabled?'on':'off');}catch{}
+    if(enabled)unlock();
+    else{setMachine(null);syncContext();}
+    describe(button);
+  }
+  function describe(button){
+    button.textContent=enabled?'Som ligado':'Som desligado';
+    button.setAttribute('aria-label','Som do jogo');
+    button.setAttribute('aria-pressed',String(enabled));
+  }
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden)setMachine(null);
+    syncContext();
+  });
+  addEventListener('pagehide',()=>{setMachine(null);syncContext();});
+  addEventListener('pageshow',syncContext);
+  document.addEventListener('click',()=>{if(context?.state!=='running'&&context)syncContext();},true);
+  return {unlock,chooseMusic,effect,setMachine,suspend,toggle,describe,
+    preloadFinale:()=>{if(context&&enabled)buffer('vitoria');}};
+}
+const gameAudio=createGameAudio();
+
 const startButton=document.getElementById('start');
 const startStatus=document.getElementById('start-status');
 const yieldToScreen=()=>new Promise(resolve=>setTimeout(resolve,0));
 let gameReady=false, startupFailed=false, pendingLaunch=null;
 function launchWhenReady(launch){
   if(startupFailed){location.reload();return;}
+  gameAudio.unlock();
   if(gameReady){launch();return;}
   pendingLaunch=launch;
   startStatus.textContent='Preparando o cenário. A partida vai abrir assim que estiver pronta.';
@@ -2524,6 +2692,7 @@ function setProductionStage(stage,phase){
   game.work.stage=stage;
   game.phase=phase;
   navCache=null;
+  if(stage==='rewind')gameAudio.preloadFinale();
 }
 function receiveOT(){
   game.work.hasOT=true;
@@ -2572,12 +2741,14 @@ function chooseWorkMaterial(item,place,onCorrect){
 function selectTransfer(){
   const item=workItem();
   chooseWorkMaterial(item,item.bin.label,()=>{
+    gameAudio.effect('lift',.37);
     game.work.carried=true;
     closeModal();
   });
 }
 function deliverTransfer(){
   const item=workItem();
+  gameAudio.effect('box',.37);
   game.work.carried=false;
   game.work.transferred++;
   if(game.work.transferred===game.work.items.length){
@@ -2676,6 +2847,7 @@ function inspectOrder(){
 }
 
 function rewindOrder(){
+  gameAudio.preloadFinale();
   const {work}=game;
   const originalLength=(rewindCones+1)*coneLength;
   const rows=work.cones.map((_,i)=>
@@ -2954,6 +3126,7 @@ function clockText(now=performance.now()){
 
 function complete(){
   stopRunClock();
+  gameAudio.chooseMusic('vitoria');
   game.phase=names.length;
   game.finale={
     started:performance.now(),
@@ -2982,7 +3155,8 @@ function showResults(){
   showModal('complete','Resultado da operação','<div class="finale-sparks" aria-hidden="true">'+makeFinaleSparks()+'</div>'+
     '<header class="finale-heading">'+designation+'<h2>Parabéns pela <strong>produção!</strong></h2></header>'+
     '<div class="finale-results"><div class="finale-time"><span>Tempo final</span><strong>'+clockText()+'</strong></div>'+
-    '<dl class="finale-stats">'+rows+'</dl><div class="finale-actions"><button id="again">Reiniciar o jogo</button></div></div>');
+    '<dl class="finale-stats">'+rows+'</dl><div class="finale-actions"><button id="again">Reiniciar o jogo</button> <button id="sound-toggle" class="quiet"></button></div></div>');
+  bindSoundToggle();
   $('again').onclick=()=>kickoff();
 }
 
@@ -3302,6 +3476,8 @@ function toast(message){
   noticeTimer=setTimeout(()=>{$('notice').hidden=true;},3000);
 }
 function showModal(kind,label,html){
+  gameAudio.setMachine(null);
+  gameAudio.suspend(['pause','recovery','error'].includes(kind));
   modalKind=kind;
   clearInputs();
   $('hud').hidden=true;
@@ -3314,12 +3490,15 @@ function showModal(kind,label,html){
 function closeModal(){
   if(modalKind==='pause')startRunClock();
   activeWinder=-1;
+  gameAudio.setMachine(null);
+  gameAudio.suspend(false);
   modalKind='';
   game.inspectCamera=false;
   $('overlay').hidden=true;
   $('hud').hidden=false;
 }
 function kickoff(){
+  gameAudio.chooseMusic('turno');
   screen.classList.remove('intro-preview','has-intro-view');
   previousTime=0;
   lastDraw=-Infinity;
@@ -3388,6 +3567,7 @@ function retry(reason){
 }
 function advance(){
   const phase=game.phase+1;
+  if(phase===1)gameAudio.effect('box',.50,.89);
   const content=phase===1?
     ['Carga entregue','Abra as quatro caixas e compare o conteúdo com a nota fiscal. Registre o resultado de cada conferência.']:
     ['Conferência concluída','Três caixas foram liberadas. A etiqueta divergente ficou na área de represados. Consulte a NF para guardar os materiais aprovados.'];
@@ -3411,6 +3591,7 @@ function fields(item,quantity){
 }
 function inspect(){
   const index=game.inspect,item=game.stock[index];
+  gameAudio.effect('lift',.32,1.11);
   game.inspectCamera=true;
   showModal('inspect','Conferência da caixa '+(index+1),`<div class="caps">Conferência · Caixa ${index+1} de 4</div><h2>${item.name}</h2><p>Compare os dados do material com a nota fiscal.</p><div class="comparison"><article class="document"><h3>Conteúdo da caixa</h3>${fields(item,item.actual||item.qty)}</article><article class="document note"><h3>Nota fiscal · NF 004821</h3>${fields(item,item.qty)}</article></div><div class="actions"><button id="approved" class="primary">Dar OK</button><button id="divergent" class="danger">Registrar divergência</button></div>`);
   $('approved').onclick=()=>classify(true);
@@ -3459,9 +3640,15 @@ function activeDocument(){
   if(game.phase>=4&&game.phase<names.length&&game.work.stage!=='op')return 'OP';
   return '';
 }
+function bindSoundToggle(){
+  const button=$('sound-toggle');
+  gameAudio.describe(button);
+  button.onclick=()=>gameAudio.toggle(button);
+}
 function pause(){
   stopRunClock();
-  showModal('pause','Jogo pausado',`<div class="caps">${names[game.phase]}</div><h2>Jogo pausado</h2><p>Tempo da partida <strong>${clockText()}</strong></p><p><kbd>W A S D</kbd> Movimente-se · <kbd>← →</kbd> Vire a câmera</p><p>Arraste no cenário para olhar · <kbd>E</kbd> Interaja · <kbd>Shift</kbd> Ande rápido a pé ou acelere o equipamento</p><p>Nos equipamentos, <kbd>A D</kbd> ou <kbd>← →</kbd> viram e <kbd>Espaço</kbd> freia.</p><p><kbd>N</kbd> Consulte a NF, OT ou OP · <kbd>Esc</kbd> Pause ou retome</p><div class="actions"><button class="primary" id="resume">Continuar</button><button id="restart">Reiniciar missão</button></div>`);
+  showModal('pause','Jogo pausado',`<div class="caps">${names[game.phase]}</div><h2>Jogo pausado</h2><p>Tempo da partida <strong>${clockText()}</strong></p><p><kbd>W A S D</kbd> Movimente-se · <kbd>← →</kbd> Vire a câmera</p><p>Arraste no cenário para olhar · <kbd>E</kbd> Interaja · <kbd>Shift</kbd> Ande rápido a pé ou acelere o equipamento</p><p>Nos equipamentos, <kbd>A D</kbd> ou <kbd>← →</kbd> viram e <kbd>Espaço</kbd> freia.</p><p><kbd>N</kbd> Consulte a NF, OT ou OP · <kbd>Esc</kbd> Pause ou retome</p><div class="actions"><button class="primary" id="resume">Continuar</button><button id="restart">Reiniciar missão</button><button id="sound-toggle"></button></div>`);
+  bindSoundToggle();
   $('resume').onclick=closeModal;
   $('restart').onclick=()=>{resetPhase(game.phase);closeModal();};
 }
@@ -3485,6 +3672,7 @@ function load(index){
     toast('Estacione a empilhadeira antes de pegar esta caixa');
     return;
   }
+  gameAudio.effect('lift',.43);
   game.cargo=index;
   if(game.mode==='fork')game.fork.target=0;
   if(item.method==='Empilhadeira'&&game.mode!=='fork')toast('Você pode transferir a caixa para a empilhadeira');
@@ -3541,6 +3729,7 @@ function storeBox(letter,number){
     retry(['Equipamento incorreto',`${address(letter,number)} exige ${item.method.toLowerCase()}. O armazenamento será refeito.`]);
     return;
   }
+  gameAudio.effect('box',.51);
   game.stored.add(index);
   game.cargo=null;
   if(game.climbing)descend();
@@ -3822,6 +4011,7 @@ function spillBox(box,jack,vx,vz,dx,dz){
   box.fall={x,z,y:box.base+box.hop,yaw:jack.yaw+box.x*.48,pitch:box.pitch,roll:box.roll,
     vx:vx+kickX,vz:vz+kickZ,vy:Math.min(.7,box.vy),
     spinX:dz/distance*4.4,spinZ:-dx/distance*4.4};
+  gameAudio.effect('box',.73,.83);
   game.dropStart=.001;
   toast('Uma caixa caiu do palete');
 }
@@ -3957,6 +4147,7 @@ function move(dt){
   if(modalKind)return;
   game.elapsed+=dt;
   const f=game.fork;
+  const ladderHeight=player.elevation,stairHeight=game.elevationGoal;
   f.lift+=(f.target-f.lift)*blend(4.8,dt);
   player.elevation+=(game.elevationGoal-player.elevation)*blend(5,dt);
   if(game.dropStart){
@@ -3989,7 +4180,28 @@ function move(dt){
     }
   }else{
     moveOnFoot(dt,forward,lateral,turn,boost);
+    const onStairs=game.mezzExplore&&player.z<mezzanine.front;
+    if(game.climbing||onStairs){
+      const from=game.climbing?ladderHeight:stairHeight;
+      const to=game.climbing?player.elevation:game.elevationGoal;
+      if(Math.floor(from/.27)!==Math.floor(to/.27))gameAudio.effect('metal',.36,to>from?1:.93);
+    }
   }
+}
+function updateMachineSound(){
+  if(modalKind==='rewind'&&activeWinder>=0){
+    gameAudio.setMachine('rewind',.31,1);
+    return;
+  }
+  const driving=!modalKind&&!game.dropStart&&game.mode!=='walk';
+  const lifting=driving&&game.mode==='fork'&&Math.abs(game.fork.lift-game.fork.target)>.055;
+  if(!driving||!lifting&&Math.abs(game.drive)<.14){
+    gameAudio.setMachine(null);
+    return;
+  }
+  const speed=Math.min(Math.abs(game.drive)/3.8,1);
+  const intensity=lifting?.29:.12+.23*speed;
+  gameAudio.setMachine(game.mode,intensity,lifting?1.02:.77+.59*speed,game.mode==='fork'&&game.drive<-.18);
 }
 
 function updateHud(vp,path){
@@ -4320,6 +4532,7 @@ function drawFrame(time){
   previousTime=time;
   const frames=Math.max(1,Math.ceil(elapsed/.0125)), step=elapsed/frames;
   if(step>0)for(let i=0;i<frames;i++)move(step);
+  updateMachineSound();
   const dt=elapsed;
   const width=canvas.clientWidth, height=canvas.clientHeight;
   const pixelBudget=gl?(compactDevice?800000:1900000):420000;
