@@ -81,15 +81,7 @@ html,body{overscroll-behavior:none}
 #player-name:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
 #start-form .actions{margin-top:4px}
 #start-form #start:disabled{background:#344444;color:#c3ccca;opacity:1}
-#player-name-hint{color:#adc4bf;font-size:.75rem}
-#ranking-result{margin:10px 0 0}
-.ranking-table{width:100%;margin-top:14px;border-collapse:collapse;table-layout:fixed}
-.ranking-table th,.ranking-table td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;overflow-wrap:anywhere}
-.ranking-table th:first-child,.ranking-table td:first-child{width:3.5rem}
-.ranking-table th:last-child,.ranking-table td:last-child{width:6.3rem;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-.ranking-table th{font-size:.76rem;color:#bed1c9}
-.ranking-table tr[aria-current="true"] td{color:#ffda89;background:#f8c75e14}
-#overlay.results-visible .finale-heading,#overlay.results-visible .finale-heading::after,#overlay.results-visible .finale-time,#overlay.results-visible .finale-stats div,#overlay.results-visible .finale-actions{animation:none}
+#player-name-hint{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .intro #start{display:flex;justify-content:space-between;align-items:center;gap:1.5rem;padding:.67rem 1rem;min-height:48px;border-radius:7px}
 .intro #start::after{content:'→';font-size:1.2rem}
 .intro #start-status{margin:7px 0 0;color:#e6cf98;font-size:.81rem}
@@ -164,6 +156,37 @@ html,body{overscroll-behavior:none}
   position:relative;max-width:none;width:100%;height:100%;max-height:none;margin:0;padding:0;
   background:transparent;border:0;box-shadow:none;overflow:hidden;isolation:isolate;
 }
+#overlay.complete .modal{
+  display:grid;grid-template-rows:auto minmax(0,1fr) auto;
+  gap:clamp(6px,1.4vh,16px);
+  padding:max(14px,env(safe-area-inset-top)) max(clamp(14px,4vw,64px),env(safe-area-inset-right))
+    max(12px,env(safe-area-inset-bottom)) max(clamp(14px,4vw,64px),env(safe-area-inset-left));
+}
+#overlay.complete .finale-heading,#overlay.complete .finale-results{position:relative;inset:auto}
+.finale-stage{
+  display:grid;grid-template-columns:minmax(0,1fr) clamp(220px,31vw,420px);
+  gap:clamp(8px,2vw,32px);align-items:center;min-height:0;
+}
+.finale-stage-view{align-self:stretch;min-height:0}
+.finale-ranking{
+  display:flex;flex-direction:column;gap:7px;min-height:0;max-height:100%;
+  padding:clamp(10px,2vmin,22px);overflow:hidden;border:1px solid #ffe0a668;
+  border-top:3px solid #f8c75e;border-radius:12px;background:linear-gradient(155deg,#233738f5,#0e1a20fa 76%);
+  box-shadow:0 14px 34px #050d123d;animation:finale-rise .6s .1s ease-out both;
+}
+.finale-ranking h3{margin:0;color:#fff0d0;font-size:clamp(1.25rem,2.9vw,2rem);letter-spacing:-.025em;line-height:1}
+.finale-ranking p{font-size:clamp(.71rem,1.35vw,.86rem)}
+.finale-ranking .ranking-caption{color:#abc4c1}
+.finale-ranking .ranking-position{color:#ffdb90;font-weight:750}
+.ranking-position:empty{display:none}
+.ranking-scroll{overflow:auto;scrollbar-width:thin;min-height:0;max-height:15rem;overscroll-behavior:contain}
+.ranking-table{width:100%;border-spacing:0;table-layout:fixed}
+.ranking-table th,.ranking-table td{padding:clamp(4px,1vh,8px) 6px;border-bottom:1px solid #d8e0d326;text-align:left;overflow-wrap:anywhere}
+.ranking-table th:first-child,.ranking-table td:first-child{width:2.55rem;color:#ebc77f}
+.ranking-table th:last-child,.ranking-table td:last-child{width:5.7rem;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ranking-table th{position:sticky;top:0;background:#1a2a30;font-size:.71rem;color:#d2e0db}
+.ranking-table td{font-size:clamp(.75rem,1.45vw,.92rem)}
+.ranking-table tr[aria-current="true"] td{color:#ffda89;background:#f8c75e24;font-weight:750}
 .finale-intro{position:absolute;inset:auto 0 max(22px,env(safe-area-inset-bottom));text-align:center}
 .finale-intro p{color:#f8d28b;font-weight:800;letter-spacing:.18em;text-transform:uppercase;font-size:.79rem}
 .finale-intro button{margin-top:6px;background:#131e2480;border-color:#d7e3db51;color:#dbebe5;font-size:.75rem}
@@ -193,6 +216,10 @@ html,body{overscroll-behavior:none}
 @media(max-width:700px) and (orientation:portrait){
   .finale-heading h2{font-size:clamp(1.78rem,9vw,3.6rem)}
   .finale-heading h2 strong{display:block}
+  .finale-heading::after{margin-top:6px}
+  .finale-stage{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:5px}
+  .finale-ranking{gap:4px;max-height:clamp(127px,30dvh,200px)}
+  .finale-results{gap:6px}
   .finale-stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 7px}
 }
 @media(max-height:470px) and (orientation:landscape){
@@ -200,8 +227,11 @@ html,body{overscroll-behavior:none}
   .finale-heading::after{margin-top:5px}
   .finale-results{gap:5px}
   .finale-time strong{font-size:1.5rem}
+  .finale-ranking{gap:4px;padding:7px 9px}
+  .finale-ranking h3{font-size:1.12rem}
+  .ranking-table th,.ranking-table td{padding:3px 5px}
 }
-@media(prefers-reduced-motion:reduce){.finale-heading,.finale-heading::after,.finale-time,.finale-stats div,.finale-actions{animation:none}.finale-sparks{display:none}}
+@media(prefers-reduced-motion:reduce){.finale-heading,.finale-heading::after,.finale-time,.finale-stats div,.finale-actions,.finale-ranking{animation:none}.finale-sparks{display:none}}
 
 .test-missions{margin-top:12px;color:#e1e9e4;font-size:.87rem}
 .test-missions>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:6px}
@@ -244,7 +274,7 @@ html,body{overscroll-behavior:none}
     <form id="start-form">
       <label for="player-name">Informe seu nome</label>
       <input id="player-name" name="player" type="text" autocomplete="nickname" enterkeyhint="go" aria-describedby="player-name-hint" required>
-      <span id="player-name-hint">Use pelo menos 3 letras.</span>
+      <span id="player-name-hint">Nome com no mínimo três letras.</span>
       <div class="actions"><button class="primary" id="start" type="submit" disabled>Iniciar operação</button></div>
     </form>
     <p id="start-status" role="status" hidden></p>
@@ -3195,25 +3225,27 @@ function recordRankingTime(){
   try{localStorage.setItem(rankingPrefix+JSON.stringify([name,ms]),'1');}
   catch{rankingStorageUnavailable=true;}
 }
-function showRanking(){
+function fillFinaleRanking(){
   const entries=rankingEntries();
-  const note=rankingStorageUnavailable?'Resultados disponíveis nesta sessão.':'Melhores tempos salvos neste navegador.';
-  const content=entries.length?
-    '<table class="ranking-table" aria-label="Classificação por tempo"><thead><tr><th scope="col">Pos.</th>'+
-      '<th scope="col">Nome</th><th scope="col">Tempo</th></tr></thead><tbody id="ranking-rows"></tbody></table>':
-    '<p id="ranking-result">Conclua uma partida para entrar no ranking.</p>';
-  showModal('ranking','Ranking da operação',
-    '<h2>Ranking da operação</h2><p class="muted">'+note+'</p>'+content+
-    '<div class="actions"><button class="primary" id="back-to-results">Voltar ao resultado</button></div>');
-  const body=$('ranking-rows');
-  entries.forEach(([name,ms],i)=>{
-    const row=body.insertRow();
-    if(!game.testRun&&name===game.playerName)row.setAttribute('aria-current','true');
+  const example=game.previewFinale&&entries.length===0;
+  const rows=example?[['Jogador 1',193240],['Jogador 2',221580],['Jogador 3',272000]]:entries;
+  $('ranking-caption').textContent=example?'Prévia com tempos de exemplo':rankingStorageUnavailable?
+    'Resultados disponíveis nesta sessão':'Melhores tempos deste navegador';
+  if(!rows.length){
+    $('ranking-scroll').hidden=true;
+    $('ranking-position').textContent='Conclua uma partida para entrar na classificação.';
+    return;
+  }
+  rows.forEach(([name,ms],i)=>{
+    const row=$('ranking-rows').insertRow();
+    if(!game.testRun&&name===game.playerName){
+      row.setAttribute('aria-current','true');
+      $('ranking-position').textContent='Sua posição: '+(i+1)+'º lugar';
+    }
     row.insertCell().textContent=(i+1)+'º';
     row.insertCell().textContent=name;
     row.insertCell().textContent=timeText(ms)+','+String(Math.floor(ms/10)%100).padStart(2,'0');
   });
-  $('back-to-results').onclick=()=>showResults({animate:false});
 }
 
 function complete(){
@@ -3232,7 +3264,7 @@ function complete(){
   $('show-results').onclick=showResults;
   if(reduceMotion)showResults();
 }
-function showResults({animate=true}={}){
+function showResults(){
   const stats=[
     ['Materiais conferidos',game.inspected],
     ['Materiais armazenados',game.testFrom>2?0:game.stored.size],
@@ -3244,20 +3276,53 @@ function showResults({animate=true}={}){
   ];
   const visibleStats=game.testFrom?stats.filter(([,value])=>value>0):stats;
   const rows=visibleStats.map(([label,value],i)=>'<div style="--stat:'+i+'"><dt>'+label+'</dt><dd>'+value+'</dd></div>').join('');
-  const position=game.testRun?0:rankingEntries().findIndex(([name])=>name===game.playerName)+1;
-  const rankLabel=position?'Ranking · '+position+'º lugar':'Ver ranking';
   const designation=game.previewFinale||game.testFrom?'':'<div class="caps">Operação concluída · Almoxarifado SLMB</div>';
   showModal('complete','Resultado da operação','<div class="finale-sparks" aria-hidden="true">'+makeFinaleSparks()+'</div>'+
     '<header class="finale-heading">'+designation+'<h2>Parabéns pela <strong>produção!</strong></h2></header>'+
+    '<div class="finale-stage"><div id="finale-stage-view" class="finale-stage-view" aria-hidden="true"></div>'+
+    '<section class="finale-ranking" aria-labelledby="ranking-title"><h3 id="ranking-title">Ranking</h3>'+
+    '<p id="ranking-caption" class="ranking-caption"></p>'+
+    '<div id="ranking-scroll" class="ranking-scroll" role="region" aria-label="Classificação por tempo" tabindex="0">'+
+    '<table class="ranking-table"><thead><tr><th scope="col">Pos.</th><th scope="col">Nome</th>'+
+    '<th scope="col">Tempo</th></tr></thead><tbody id="ranking-rows"></tbody></table></div>'+
+    '<p class="ranking-position" id="ranking-position"></p></section></div>'+
     '<div class="finale-results"><div class="finale-time"><span>Tempo final</span><strong>'+clockText()+'</strong></div>'+
-    '<dl class="finale-stats">'+rows+'</dl><div class="finale-actions"><button id="show-ranking">'+rankLabel+'</button>'+
+    '<dl class="finale-stats">'+rows+'</dl><div class="finale-actions">'+
     '<button id="again">Reiniciar o jogo</button><button id="main-menu" class="quiet">Menu principal</button></div></div>');
-  if(!animate)$('overlay').classList.add('results-visible');
-  $('show-ranking').onclick=showRanking;
+  fillFinaleRanking();
+  observeFinaleStage();
   $('again').onclick=()=>kickoff(game.playerName,game.testRun);
   $('main-menu').onclick=returnToMainMenu;
 }
 
+let finaleStage,finaleStageShown=0;
+const finaleStageObserver=new ResizeObserver(readFinaleStage);
+function readFinaleStage(){
+  finaleStage=$('finale-stage-view')?.getBoundingClientRect();
+}
+function observeFinaleStage(){
+  readFinaleStage();
+  finaleStageShown=performance.now();
+  finaleStageObserver.observe($('finale-stage-view'));
+}
+function clearFinaleStage(){
+  finaleStageObserver.disconnect();
+  finaleStage=null;
+}
+function finaleProjection(now,width,height,fov){
+  const matrix=perspective(fov,width/height,.055,99);
+  if(!finaleStage?.height||!finaleStage.width)return matrix;
+  const pane=finaleStage;
+  const mixIn=reduceMotion?1:smooth(clamp((now-finaleStageShown)/620,0,1));
+  const aspect=pane.width/pane.height;
+  const zoom=1/Math.tan(44*Math.PI/360)/Math.max(1,1.10/aspect);
+  // Fit the celebration within its reserved panel while keeping the 3D scene full-screen.
+  matrix[0]+=(zoom*pane.height/width-matrix[0])*mixIn;
+  matrix[5]+=(zoom*pane.height/height-matrix[5])*mixIn;
+  matrix[8]-=((pane.left+pane.width/2)*2/width-1)*mixIn;
+  matrix[9]-=(1-(pane.top+pane.height/2)*2/height)*mixIn;
+  return matrix;
+}
 function finaleCamera(now,portrait){
   const {started,eye,yaw,pitch}=game.finale;
   const age=Math.max(0,now-started);
@@ -3574,6 +3639,7 @@ function toast(message){
   noticeTimer=setTimeout(()=>{$('notice').hidden=true;},3000);
 }
 function showModal(kind,label,html){
+  if(finaleStage)clearFinaleStage();
   gameAudio.setMachine(null);
   gameAudio.suspend(['pause','recovery','error'].includes(kind));
   modalKind=kind;
@@ -3597,6 +3663,7 @@ function closeModal(){
 }
 const mainMenuContent=document.createDocumentFragment();
 function returnToMainMenu(){
+  clearFinaleStage();
   gameAudio.setMachine(null);
   gameAudio.chooseMusic(null);
   clearInputs();
@@ -3623,6 +3690,7 @@ function returnToMainMenu(){
   (startButton.disabled?playerNameInput:startButton).focus({preventScroll:true});
 }
 function kickoff(playerName='',testRun=false){
+  clearFinaleStage();
   if(modalKind==='intro')mainMenuContent.append(...$('modal').childNodes);
   gameAudio.chooseMusic('turno');
   screen.classList.remove('intro-preview','has-intro-view');
@@ -4716,7 +4784,8 @@ function drawFrame(time){
     const pitch=visual.pitch;
     target=add(eye,[Math.sin(visual.yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(visual.yaw)*Math.cos(pitch)]);
   }
-  const vp=multiply(perspective(fov,w/h,.055,99),lookAt(eye,target));
+  const projection=game.finale?finaleProjection(time,width,height,fov):perspective(fov,w/h,.055,99);
+  const vp=multiply(projection,lookAt(eye,target));
   const path=game.running&&!modalKind?route():[];
   const stillDialog=modalKind&&modalKind!=='rewind'&&!game.finale;
   const interval=stillDialog?100:gl?0:52;
@@ -4750,7 +4819,6 @@ const controls=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowLeft','ArrowRight','Ar
 addEventListener('keydown',event=>{
   const {code}=event;
   if(code==='Escape'){
-    if(modalKind==='ranking'){showResults({animate:false});return;}
     if(!game.running||game.phase>=names.length)return;
     if(['pause','document','levels','rewind'].includes(modalKind))closeModal();
     else if(!modalKind)pause();
