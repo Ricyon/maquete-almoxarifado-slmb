@@ -46,14 +46,24 @@
 .modal button:disabled{opacity:.50;cursor:default}
 @media(max-width:700px){#overlay .modal{max-height:calc(100dvh - 22px)}#overlay.inspect .modal{max-height:64dvh}.check-data{font-size:.77rem}}
 html,body{overscroll-behavior:none}
+#intro-art,.intro-preview #scene{
+  position:absolute;inset:50% 0 auto auto;width:min(76vw,166.67vh);height:min(45.6vw,100vh);aspect-ratio:5/3;
+  transform:translateY(-50%);
+}
+.intro-preview{background:#091517}
+#intro-art{display:none;object-fit:contain;pointer-events:none}
+.intro-preview #intro-art{display:block}
+.intro-preview #scene{opacity:0}
+.intro-preview.has-intro-view #scene{opacity:1;transition:opacity .55s ease}
 #overlay.intro{
   place-items:center start;
   padding:clamp(24px,6vw,94px);
-  background:linear-gradient(90deg,#091517 7%,#091517ed 32%,#09151764 62%,#09151706 100%),
-    linear-gradient(0deg,#091517d4,transparent 45%);
+  background:linear-gradient(90deg,#091517 8%,#091517ed 31%,#09151764 57%,#09151700 83%),
+    linear-gradient(0deg,#091517b5,transparent 32%,transparent 83%,#09151782);
 }
 .intro .modal{width:min(100%,510px);padding:0;margin:0;background:transparent;border:0;box-shadow:none}
 .intro-brand{display:flex;align-items:center;gap:10px;color:#eef5f3;font-size:.72rem;letter-spacing:.15em;font-weight:800;text-transform:uppercase}
+.intro-brand-mark span{transform:rotate(-45deg)}
 .intro-brand-mark{display:grid;place-items:center;width:34px;height:34px;border-radius:6px;color:#182117;background:#f8c75e;font-size:1.15rem;letter-spacing:0}
 .intro h1{margin:22px 0 16px;font-size:clamp(3.15rem,7.8vw,7.1rem);line-height:.84;letter-spacing:-.081em}
 .intro h1 span{display:block;margin-top:.10em;color:var(--amber);font-size:.74em;line-height:.99;letter-spacing:-.075em}
@@ -66,6 +76,7 @@ html,body{overscroll-behavior:none}
 .intro .actions{margin-top:17px}
 .intro #start{display:flex;justify-content:space-between;align-items:center;gap:1.5rem;padding:.67rem 1rem;min-height:48px;border-radius:7px}
 .intro #start::after{content:'→';font-size:1.2rem}
+.intro #start-status{margin:7px 0 0;color:#e6cf98;font-size:.81rem}
 .intro .touch-tip{display:none;color:#aec4bf;font-size:.76rem;margin-top:9px}
 #touch{display:none}
 #touch-move,#touch-pedals{position:absolute;display:grid;gap:6px;bottom:var(--touch-bottom)}
@@ -85,7 +96,15 @@ html,body{overscroll-behavior:none}
   #action{left:auto;right:max(12px,env(safe-area-inset-right));bottom:calc(var(--touch-bottom) + var(--touch-size) * 2 + 15px);transform:none;max-width:min(70vw,300px)}
   #interact{white-space:normal;min-height:44px;text-align:right}
   #notice{bottom:calc(var(--touch-bottom) + var(--touch-size) * 2 + 64px);max-width:min(86vw,360px)}
-  #overlay.intro{place-items:end center;padding:max(15px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(14px,calc(env(safe-area-inset-bottom) + 9px)) max(18px,env(safe-area-inset-left));background:linear-gradient(0deg,#091517 3%,#091517fa 38%,#091517ac 60%,#09151729 88%)}
+}
+@media(max-width:700px) and (orientation:portrait){
+  #screen{--intro-image-height:clamp(145px,60vw,320px)}
+  .intro-preview #intro-art{inset:0 0 auto;width:100%;height:var(--intro-image-height);transform:none;}
+  #overlay.intro{
+    place-items:start center;
+    padding:max(calc(var(--intro-image-height) - 8px),env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));
+    background:linear-gradient(0deg,#091517 0 calc(100% - var(--intro-image-height) - 18px),transparent calc(100% - var(--intro-image-height) + 27px));
+  }
   .intro .modal{width:min(100%,450px);margin:0 auto}
   .intro h1{font-size:clamp(3.3rem,14vw,5.9rem);margin:13px 0 10px}
   .intro h1 span{font-size:.82em}
@@ -95,7 +114,8 @@ html,body{overscroll-behavior:none}
 }
 @media(pointer:coarse) and (orientation:landscape){
   #hud{--touch-size:44px}
-  #overlay.intro{place-items:center start;background:linear-gradient(90deg,#091517 25%,#091517ce 53%,#09151723 84%)}
+  #overlay.intro{place-items:center start;padding:20px;background:linear-gradient(90deg,#091517 18%,#091517d9 46%,#09151700 81%)}
+  .intro-preview #intro-art{width:66vw;height:39.6vw}
   .intro .modal{margin:0;width:min(58%,420px)}
   .intro h1{font-size:clamp(2.7rem,7vw,4.2rem)}
 }
@@ -167,7 +187,8 @@ html,body{overscroll-behavior:none}
 </style>
 </head>
 <body>
-<main id="screen" aria-label="Simulador Operação Almoxarifado">
+<main id="screen" class="intro-preview" aria-label="Simulador Operação Almoxarifado">
+<img id="intro-art" alt="" src="maquete-abertura.webp" fetchpriority="high">
 <canvas id="scene" aria-label="Cenário 3D do Almoxarifado SLMB"></canvas>
 <div id="finale-portraits" aria-hidden="true" hidden></div>
 <div id="hud" hidden>
@@ -193,17 +214,45 @@ html,body{overscroll-behavior:none}
 </div>
 <div id="overlay" class="intro">
   <section class="modal" id="modal" role="dialog" aria-modal="true" aria-label="Operação Almoxarifado">
-    <div class="intro-brand"><span class="intro-brand-mark" aria-hidden="true">↗</span> Almoxarifado SLMB · Simulador 3D</div>
+    <div class="intro-brand"><span class="intro-brand-mark" aria-hidden="true"><span>→</span></span> Almoxarifado SLMB · Simulador 3D</div>
     <h1>Operação<span>Almoxarifado</span></h1>
     <p>Acompanhe o caminho dos insumos no almoxarifado. Do Inbound ao Picking, prepare e libere uma ordem de produção.</p>
     <section class="intro-route" aria-labelledby="mission-list"><h2 id="mission-list">Missões</h2><ol class="sequence"><li><b>01</b> Recebimento</li><li><b>02</b> Conferência</li><li><b>03</b> Armazenamento</li><li><b>04</b> Transferência</li><li><b>05</b> Ordem de Produção</li><li><b>06</b> Inspeção</li><li><b>07</b> Respolagem</li><li><b>08</b> Liberação</li></ol></section>
-    <div class="actions"><button class="primary" id="start" disabled>Carregando cenário</button></div>
+    <div class="actions"><button class="primary" id="start" type="button">Iniciar operação</button></div>
+    <p id="start-status" role="status" hidden></p>
     <p class="touch-tip">Segure Andar rápido para avançar e deslize o mesmo dedo para olhar.</p>
   </section>
 </div>
 </main>
 <script>
 'use strict';
+const startButton=document.getElementById('start');
+const startStatus=document.getElementById('start-status');
+const yieldToScreen=()=>new Promise(resolve=>setTimeout(resolve,0));
+let gameReady=false, startupFailed=false, pendingLaunch=null;
+function launchWhenReady(launch){
+  if(startupFailed){location.reload();return;}
+  if(gameReady){launch();return;}
+  pendingLaunch=launch;
+  startStatus.textContent='Preparando o cenário. A partida vai abrir assim que estiver pronta.';
+  startStatus.hidden=false;
+}
+function showStartupError(error){
+  console.error(error);
+  startupFailed=true;
+  pendingLaunch=null;
+  startStatus.textContent='O cenário 3D não carregou. Tente novamente.';
+  startStatus.hidden=false;
+  startButton.textContent='Tentar novamente';
+}
+startButton.onclick=()=>launchWhenReady(()=>startOperation());
+let startOperation;
+</script>
+<script>
+'use strict';
+requestAnimationFrame(()=>setTimeout(()=>initializeGame().catch(showStartupError),0));
+
+async function initializeGame(){
 const canvas = document.querySelector('#scene');
 const gl = canvas.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'high-performance' });
 
@@ -263,6 +312,7 @@ const ladder=[ladderSlot.row.x+ladderSlot.row.face*ladderOffset,ladderSlot.z+.53
 const ladderEntry=[ladder[0],ladder[1]+1.10];
 const ladderPlatform=[ladder[0]+.16,ladder[1]-.70];
 const assistantDesk={x:-6.45,z:inbound.main.z-.815};
+const productionAccess={x:-1.00,z:rearZ(16.44),shift:-.74};
 const checked=[[-7.02,14.67],[-7.02,15.28],[-7.02,15.89],[-7.02,16.50]];
 const checkTableHeight=.84;
 const quarantine=[assistantDesk.x+.71,assistantDesk.z+.34];
@@ -951,7 +1001,6 @@ function office(){
     }
   }
   bumper([-9.53,-.15],[-5.64,-.15]);
-  bumper([-5.46,.27],[-5.46,back-.13]);
   shadowAt(-5.64,4.25+frontExtension/2,1.04,rearZ(8.5));
 }
 function officeInterior(){
@@ -1740,7 +1789,7 @@ function conferenceModule(){
   }
   const {x:deskX,z:deskZ}=assistantDesk;
   worktable(deskX,deskZ,1.43,.65,.76,Math.PI/2,true);
-  monitor(deskX+.01,deskZ-.04,.76,.39,sign.screen,Math.PI/2);
+  monitor(deskX+.01,deskZ-.04,.76,.39,sign.screen,-Math.PI/2);
   printer(deskX-.23,.76,deskZ+.50,false);
   officeChair(deskX-.57,deskZ+.08,Math.PI/2);
   orderCage(...quarantine,'empty',null,true);
@@ -1748,18 +1797,18 @@ function conferenceModule(){
   box(deskX-.28,.63,deskZ+.78,.037,1.26,.04,darkFrame);
   for(const a of [0,Math.PI/2])box(deskX-.28,.025,deskZ+.67,.30,.044,.056,darkFrame,a);
 
-  const accessX=-.26,accessZ=rearZ(16.44);
+  const {x:accessX,z:accessZ,shift}=productionAccess;
   stopBoard(accessX,rearZ(14.76),-Math.PI/2);
   stopBoard(accessX,rearZ(15.41),-Math.PI/2);
   worktable(accessX,accessZ,1.29,.63,.83,-Math.PI/2);
-  monitor(accessX+.061,accessZ+.34,.83,.42,sign.screen,-Math.PI/2);
+  monitor(accessX+.061,accessZ+.34,.83,.42,sign.screen,Math.PI/2);
   printer(accessX+.05,.83,accessZ-.32,true);
   cylinder(accessX-.02,1.025,accessZ-.44,.092,.092,.05,yellow,16,Math.PI/2);
   carton(accessX-.156,.832,accessZ+.52,.218,.15,.23,0,2);
-  orderCage(.11,rearZ(17.36),'box',null,true);
-  levelSign(-.19,2.11,rearZ(16.68),.65,.24,sign.production);
-  worktable(-.22,rearZ(9.49),1.66,.57,.83,Math.PI/2);
-  for(const z of [10.93,11.87,12.79])orderCage(-.23,rearZ(z),'box',null,true);
+  orderCage(.11+shift,rearZ(17.36),'box',null,true);
+  levelSign(accessX+.07,2.11,rearZ(16.68),.65,.24,sign.production);
+  worktable(-.22+shift,rearZ(9.49),1.66,.57,.83,Math.PI/2);
+  for(const z of [10.93,11.87,12.79])orderCage(-.23+shift,rearZ(z),'box',null,true);
 }
 function inboundBoundaries(){
   const green=mat('3e6647',9),net=mat('738a69',2);
@@ -2119,25 +2168,6 @@ function ceiling(){
   currentBatch=old;
 }
 
-floorFoundation();
-entranceFence();
-office();
-consoleTables();
-windingMachines();
-inspection();
-inspectionOrderCages();
-stairsAndMezzanine();
-cargoElevator();
-mezzanineWorkstation();
-pickingModule();
-conferenceModule();
-inboundModule();
-column(5.48,electricalColumnZ,true);
-column(-3.33,.11);
-column(sideFence.x,.11);
-lateralDetails();
-ceiling();
-
 let buffers,pipeline,depthPipeline,atlasTexture,shadowTexture;
 const key=norm([-0.48,.92,.33]);
 const shadowCenter=[0,0,(floorDepth.front+inbound.rear.z)/2];
@@ -2162,11 +2192,15 @@ function drawBatch(name){
   gl.bindVertexArray(vao);
   gl.drawArrays(gl.TRIANGLES,0,count);
 }
-function initGL(){
+async function initGL(){
   pipeline=program(fragmentSource);
   depthPipeline=program(depthSource);
-  buffers=Object.fromEntries(Object.entries(batches).map(([key,vertices])=>[key,upload(vertices)]));
-  for(const batch of Object.values(batches))batch.length=0;
+  buffers={};
+  for(const [name,vertices] of Object.entries(batches)){
+    buffers[name]=upload(vertices);
+    vertices.length=0;
+    if(name==='solid')await yieldToScreen();
+  }
   atlasTexture=gl.createTexture();
   gl.activeTexture(gl.TEXTURE0);
   gl.bindTexture(gl.TEXTURE_2D,atlasTexture);
@@ -2213,6 +2247,8 @@ function initGL(){
 function drawModel(eye,vp,deckVisible,roofVisible){
   if(!gl){drawSoftware(eye,vp,deckVisible,roofVisible);return;}
   gl.viewport(0,0,canvas.width,canvas.height);
+  if(game.running)gl.clearColor(.190,.249,.266,1);
+  else gl.clearColor(9/255,21/255,23/255,1);
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.uniformMatrix4fv(pipeline.uniforms.viewProjection,false,vp);
   gl.uniform3fv(pipeline.uniforms.eye,eye);
@@ -2420,7 +2456,7 @@ const pickingStops={
   etiqueta:{position:[4.83,picking.front+6.42],shelf:[5.64,.49],location:'Corredor de etiquetas · Casinhas'},
 };
 const workstations={
-  inbound:[-5.56,19.89],
+  inbound:[assistantDesk.x-.55,assistantDesk.z-.88],
   sewing:[adminDesks[1],1.85],
   inspect:[1.59,3.35],
   rewind:[3.55,1.45],
@@ -3278,6 +3314,8 @@ function closeModal(){
   $('hud').hidden=false;
 }
 function kickoff(){
+  screen.classList.remove('intro-preview','has-intro-view');
+  queueFrame();
   $('finale-portraits').hidden=true;
   game={...newGame(),...newShipment()};
   game.work=newWork(game.stock);
@@ -3477,8 +3515,7 @@ function descend(){
 }
 function levelMenu(target){
   const {row,bay}=target;
-  const item=game.stock[game.cargo];
-  const numbers=game.mode==='fork'?[item.number]:heights.map((_,i)=>bay*5+i+1).filter(n=>n<=row.max);
+  const numbers=heights.map((_,i)=>bay*5+i+1).filter(n=>n<=row.max);
   showModal('levels','Selecionar endereço',`<div class="caps">Armazenamento · Corredor ${row.letter} · Módulo ${bay+1}</div><h2>Endereçar caixa</h2><p>${game.stock[game.cargo].name} · Selecione o endereço desta prateleira.</p><div class="quiz">${numbers.map(n=>`<button data-level="${n}">Nível ${(n-1)%5+1} · <strong class="address">${address(row.letter,n)}</strong></button>`).join('')}</div><div class="actions"><button id="resume">Voltar</button></div>`);
   $('modal').querySelectorAll('[data-level]').forEach(button=>button.onclick=()=>storeBox(row.letter,Number(button.dataset.level)));
   $('resume').onclick=closeModal;
@@ -4180,24 +4217,28 @@ function paintMap(path){
   if(destination)text(Math.round(distance(destination))+' m',width-11,height-6,'#c1d2d9',8,true,'right');
   $('map-area').textContent=upstairs?'Mezanino':mapOverview?'Setor completo':inboundView?'Inbound':'Térreo';
 }
-let introOrbitStart=null;
-function introCamera(now,width,height){
+const staticIntro=matchMedia('(pointer: coarse),(max-width:700px),(prefers-reduced-motion: reduce)');
+let introOrbitStart=null, frameQueued=false;
+function introCamera(now){
   introOrbitStart??=now;
-  const portrait=height>width;
-  const angle=-.58+(reduceMotion?0:(now-introOrbitStart)*2*Math.PI/92000);
-  const span=12*Math.abs(Math.cos(angle))+26*Math.abs(Math.sin(angle));
-  const vertical=portrait?47:44;
-  const horizontal=Math.tan(vertical*Math.PI/360)*width/height;
-  const distance=Math.max(46,(span+3)/Math.max(.15,horizontal));
-  const ground=distance*.89,centerZ=19.4;
-  const offset=portrait?.45:3.4;
+  const angle=-.91+Math.sin((now-introOrbitStart)*2*Math.PI/44000)*.14;
   return {
-    eye:[Math.sin(angle)*ground,distance*.46,centerZ+Math.cos(angle)*ground*-1],
-    target:[Math.cos(angle)*offset,portrait?-.18:1.22,centerZ+Math.sin(angle)*offset],
-    fov:vertical,
+    eye:[Math.sin(angle)*44,30,20-Math.cos(angle)*44],
+    target:[0,.25,18.7],
+    fov:45,
   };
 }
+function queueFrame(){
+  if(frameQueued)return;
+  frameQueued=true;
+  requestAnimationFrame(render);
+}
 function render(time){
+  frameQueued=false;
+  if(!game.running&&(!gl||staticIntro.matches)){
+    screen.classList.remove('has-intro-view');
+    return;
+  }
   const elapsed=previousTime?Math.min((time-previousTime)/1000,.125):0;
   previousTime=time;
   const frames=Math.max(1,Math.ceil(elapsed/.0125)), step=elapsed/frames;
@@ -4211,7 +4252,7 @@ function render(time){
   let eye,target,roof=true,fov=height>width?75:64;
   if(!game.running){
     roof=false;
-    ({eye,target,fov}=introCamera(time,width,height));
+    ({eye,target,fov}=introCamera(time));
   }else if(game.finale){
     ({eye,target,fov}=finaleCamera(time,height>width));
     if(modalKind==='finale'&&time-game.finale.started>=3500)showResults();
@@ -4248,10 +4289,11 @@ function render(time){
     target=add(eye,[Math.sin(visual.yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(visual.yaw)*Math.cos(pitch)]);
   }
   const vp=multiply(perspective(fov,w/h,.055,99),lookAt(eye,target));
-  const interval=gl?0:52;
+  const interval=!game.running?42:gl?0:52;
   if(time-lastDraw>=interval){
     const measure=performance.now();
     drawModel(eye,vp,true,roof);
+    if(!game.running)screen.classList.add('has-intro-view');
     if(gl&&game.running&&!modalKind&&dt){
       loadAverage=loadAverage*.975+Math.max(dt, (performance.now()-measure)/1000)*.025;
       if(loadAverage>.037&&quality>.68)quality=Math.max(.68,quality-.025);
@@ -4262,7 +4304,7 @@ function render(time){
   if(game.finale)drawFinalePortraits(vp,time,width,height);
   currentAction=action();
   updateHud(vp);
-  requestAnimationFrame(render);
+  queueFrame();
 }
 function interact(){action()?.[1]();}
 const controls=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','ShiftLeft','ShiftRight','Space']);
@@ -4346,7 +4388,7 @@ $('doc').onclick=documentView;
 function installMissionTesting(){
   if(location.protocol!=='file:'&&new URLSearchParams(location.search).get('teste')!=='1')return;
   $('start').closest('.actions').insertAdjacentHTML('afterend','<div class="actions"><button id="preview-finale">Ver cena final</button></div>');
-  $('preview-finale').onclick=()=>{
+  $('preview-finale').onclick=()=>launchWhenReady(()=>{
     kickoff();
     resetPhase(7);
     game.previewFinale=true;
@@ -4361,12 +4403,12 @@ function installMissionTesting(){
     game.clock.elapsed=272000;
     game.clock.since=null;
     complete();
-  };
+  });
   $('start').closest('.actions').insertAdjacentHTML('afterend',
     '<details class="test-missions"><summary>Selecionar missão para teste</summary><div>'+
     names.map((name,phase)=>'<button type="button" data-test-mission="'+phase+'">'+(phase+1)+' · '+name+'</button>').join('')+'</div></details>');
   $('modal').querySelectorAll('[data-test-mission]').forEach(button=>{
-    button.onclick=()=>{
+    button.onclick=()=>launchWhenReady(()=>{
       const phase=Number(button.dataset.testMission);
       kickoff();
       resetPhase(phase);
@@ -4387,35 +4429,49 @@ function installMissionTesting(){
         game.work.cones.fill(coneLength);
         game.work.kit.linha.quantity=orderCounts.linha+rewindCones;
       }
-    };
+    });
   });
 }
 
-try{
-  makeGameMeshes();
-  if(gl)initGL();
-  else{
-    graphics2d=canvas.getContext('2d',{alpha:false});
-    if(!graphics2d)throw new Error('Renderização indisponível');
-    atlasPixels=atlasCanvas.getContext('2d').getImageData(0,0,atlasCanvas.width,atlasCanvas.height).data;
-    for(const data of Object.values(batches))data.length=0;
-    $('start').closest('.actions').insertAdjacentHTML('afterend','<p class="compat muted">Modo gráfico de compatibilidade</p>');
-  }
-  $('start').textContent='Iniciar operação';
-  $('start').disabled=false;
-  $('start').onclick=kickoff;
-  initFinalePortraits();
-  installMissionTesting();
-  requestAnimationFrame(render);
-}catch(error){
-  console.error(error);
-  $('start').textContent='Cenário 3D indisponível';
-  $('start').insertAdjacentHTML('afterend','<p>Abra em um navegador com WebGL 2 e aceleração gráfica habilitada.</p>');
+startOperation=kickoff;
+installMissionTesting();
+await yieldToScreen();
+const sceneStages=[
+  [floorFoundation,entranceFence,office,consoleTables,windingMachines,inspection,inspectionOrderCages],
+  [stairsAndMezzanine,cargoElevator,mezzanineWorkstation,pickingModule],
+  [conferenceModule,inboundModule],
+  [()=>column(5.48,electricalColumnZ,true),()=>column(-3.33,.11),()=>column(sideFence.x,.11),lateralDetails,ceiling],
+  [makeGameMeshes],
+];
+for(const stage of sceneStages){
+  for(const build of stage)build();
+  await yieldToScreen();
 }
+if(gl)await initGL();
+else{
+  graphics2d=canvas.getContext('2d',{alpha:false});
+  if(!graphics2d)throw new Error('Renderização indisponível');
+  atlasPixels=atlasCanvas.getContext('2d').getImageData(0,0,atlasCanvas.width,atlasCanvas.height).data;
+  for(const data of Object.values(batches))data.length=0;
+  $('start').closest('.actions').insertAdjacentHTML('afterend','<p class="compat muted">Modo gráfico de compatibilidade</p>');
+}
+initFinalePortraits();
+gameReady=true;
+startStatus.hidden=true;
+staticIntro.addEventListener('change',queueFrame);
+const launch=pendingLaunch;
+pendingLaunch=null;
+if(launch)launch();
+queueFrame();
 canvas.addEventListener('webglcontextlost',event=>{
   event.preventDefault();
+  if(!game.running){
+    showStartupError(new Error('Contexto WebGL interrompido'));
+    return;
+  }
   showModal('error','Gráficos indisponíveis','<div class="caps">WebGL 2</div><h2>Cenário interrompido</h2><p>Recarregue a página para iniciar uma nova sessão.</p><div class="actions"><button class="primary" id="reload">Recarregar</button></div>');
   $('reload').onclick=()=>location.reload();
 });
 
+}
 </script></body></html>
