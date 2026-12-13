@@ -241,9 +241,6 @@ html,body{overscroll-behavior:none}
 }
 @media(prefers-reduced-motion:reduce){.finale-heading,.finale-heading::after,.finale-time,.finale-stats div,.finale-actions,.finale-ranking{animation:none}.finale-sparks{display:none}}
 
-.test-missions{margin-top:12px;color:#e1e9e4;font-size:.87rem}
-.test-missions>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:6px}
-.test-missions button{min-height:38px;padding:.3rem .45rem;text-align:left;font-size:.73rem}
 
 </style>
 </head>
@@ -280,7 +277,7 @@ html,body{overscroll-behavior:none}
     <p>Do Inbound ao Picking, prepare e libere uma ordem de produção.</p>
     <form id="start-form">
       <label for="player-name">Informe seu nome</label>
-      <input id="player-name" name="player" type="text" autocomplete="nickname" enterkeyhint="go" aria-describedby="player-name-hint" required>
+      <input id="player-name" name="player" type="text" autocomplete="nickname" maxlength="80" enterkeyhint="go" aria-describedby="player-name-hint" required>
       <span id="player-name-hint">Nome com no mínimo três letras.</span>
       <div class="actions"><button class="primary" id="start" type="submit" disabled>Iniciar operação</button></div>
     </form>
@@ -478,7 +475,7 @@ const startButton=document.getElementById('start');
 const startStatus=document.getElementById('start-status');
 const startForm=document.getElementById('start-form');
 const playerNameInput=document.getElementById('player-name');
-const validPlayerName=name=>typeof name==='string'&&(name.match(/\p{L}/gu)?.length??0)>=3;
+const validPlayerName=name=>typeof name==='string'&&name.length<=80&&(name.match(/\p{L}/gu)?.length??0)>=3;
 function syncStartButton(){
   startButton.disabled=!validPlayerName(playerNameInput.value.trim());
 }
@@ -3224,7 +3221,7 @@ function clockText(now=performance.now()){
 const rankingPrefix='slmb-ranking-v1:';
 const sessionRanking=new Map();
 let rankingStorageUnavailable=false;
-function rankingEntries(){
+function localRankingEntries(){
   const best=new Map(sessionRanking);
   try{
     for(let i=0;i<localStorage.length;i++){
@@ -3241,14 +3238,81 @@ function rankingEntries(){
   return [...best].sort(([nameA,timeA],[nameB,timeB])=>timeA-timeB||nameA.localeCompare(nameB,'pt-BR'));
 }
 function recordRankingTime(){
-  if(game.testRun||!validPlayerName(game.playerName))return;
-  const name=game.playerName, ms=Math.round(game.clock.elapsed);
-  const previous=rankingEntries().find(([player])=>player===name)?.[1]??Infinity;
+  if(!validPlayerName(game.playerName))return;
+  const name=game.playerName, ms=Math.max(1,Math.round(game.clock.elapsed));
+  if(globalRankingURL){
+    const key=pendingRankingPrefix+JSON.stringify([name,ms]);
+    pendingScores.set(key,[name,ms]);
+    try{localStorage.setItem(key,'1');}catch{}
+    scheduleRankingSync();
+    return;
+  }
+  const previous=localRankingEntries().find(([player])=>player===name)?.[1]??Infinity;
   if(ms>=previous)return;
   sessionRanking.set(name,ms);
   // Independent score keys allow different tabs to save results without overwriting each other.
   try{localStorage.setItem(rankingPrefix+JSON.stringify([name,ms]),'1');}
   catch{rankingStorageUnavailable=true;}
+}
+const globalRankingURL=/^https?:$/.test(location.protocol)&&!location.hostname.endsWith('.github.io')?
+  new URL('/api/ranking',location.href):null;
+const pendingRankingPrefix='slmb-ranking-pendente-v1:';
+const pendingScores=new Map();
+let globalRanking=[],rankingConnection='loading',rankingSync=null,rankingRetry=0,rankingRetryDelay=4000;
+function rankingEntries(){
+  return globalRankingURL?globalRanking:localRankingEntries();
+}
+function queuedRankingScores(){
+  const available=new Map(pendingScores);
+  try{
+    for(let i=0;i<localStorage.length;i++){
+      const key=localStorage.key(i);
+      if(!key?.startsWith(pendingRankingPrefix))continue;
+      let score;
+      try{score=JSON.parse(key.slice(pendingRankingPrefix.length));}catch{continue;}
+      if(Array.isArray(score)&&validPlayerName(score[0])&&Number.isSafeInteger(score[1])&&score[1]>0){
+        available.set(key,score);
+      }
+    }
+  }catch{}
+  return available;
+}
+async function requestRanking(score){
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),8000);
+  try{
+    const response=await fetch(globalRankingURL,score?{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({name:score[0],ms:score[1]}),signal:controller.signal,
+    }:{signal:controller.signal,cache:'no-store'});
+    if(!response.ok)throw new Error('Ranking indisponível');
+    const {entries}=await response.json();
+    if(!Array.isArray(entries))throw new Error('Ranking indisponível');
+    globalRanking=entries;
+  }finally{clearTimeout(timeout);}
+}
+function scheduleRankingSync(){
+  if(!globalRankingURL||rankingSync)return;
+  clearTimeout(rankingRetry);
+  rankingSync=(async()=>{
+    const queue=queuedRankingScores();
+    if(!queue.size)await requestRanking();
+    for(const [key,score] of queue){
+      await requestRanking(score);
+      pendingScores.delete(key);
+      try{localStorage.removeItem(key);}catch{}
+    }
+    rankingConnection='online';
+    rankingRetryDelay=4000;
+  })().catch(()=>{rankingConnection='offline';}).finally(()=>{
+    rankingSync=null;
+    if(modalKind==='intro')fillIntroRanking();
+    if(modalKind==='complete')fillFinaleRanking();
+    if(queuedRankingScores().size){
+      rankingRetry=setTimeout(scheduleRankingSync,rankingConnection==='online'?0:rankingRetryDelay);
+      if(rankingConnection==='offline')rankingRetryDelay=Math.min(60000,rankingRetryDelay*2);
+    }
+  });
 }
 function renderRankingRows(body,entries,playerName){
   body.replaceChildren();
@@ -3260,12 +3324,22 @@ function renderRankingRows(body,entries,playerName){
     row.insertCell().textContent=timeText(ms)+','+String(Math.floor(ms/10)%100).padStart(2,'0');
   });
 }
-const rankingNote=()=>rankingStorageUnavailable?'Resultados disponíveis nesta sessão':'Melhores tempos deste navegador';
+function rankingNote(){
+  if(globalRankingURL){
+    if(rankingConnection==='loading')return 'Carregando ranking global…';
+    if(rankingConnection==='offline')return 'Conexão indisponível no momento';
+    return 'Ranking global';
+  }
+  return rankingStorageUnavailable?'Resultados disponíveis nesta sessão':'Melhores tempos deste navegador';
+}
 function fillIntroRanking(){
   const entries=rankingEntries(),button=$('expand-ranking'),list=$('intro-ranking-list');
   const showAll=entries.length>3&&button.getAttribute('aria-expanded')==='true';
   $('intro-ranking-caption').textContent=rankingNote();
   $('intro-ranking-empty').hidden=entries.length>0;
+  $('intro-ranking-empty').textContent=globalRankingURL&&rankingConnection!=='online'?
+    (rankingConnection==='loading'?'Buscando os melhores tempos…':'O ranking volta quando a conexão for restabelecida.'):
+    'Conclua uma partida para registrar o primeiro tempo.';
   list.hidden=entries.length===0;
   renderRankingRows($('intro-ranking-rows'),showAll?entries:entries.slice(0,3));
   button.hidden=entries.length<=3;
@@ -3273,22 +3347,20 @@ function fillIntroRanking(){
   button.setAttribute('aria-expanded',String(showAll));
 }
 function fillFinaleRanking(){
-  const entries=rankingEntries();
-  const example=game.previewFinale&&entries.length===0;
-  const rows=example?[['Jogador 1',193240],['Jogador 2',221580],['Jogador 3',272000]]:entries;
-  $('ranking-caption').textContent=example?'Prévia com tempos de exemplo':rankingNote();
-  if(!rows.length){
-    $('ranking-scroll').hidden=true;
-    $('ranking-position').textContent='Conclua uma partida para entrar na classificação.';
-    return;
-  }
-  const playerName=game.testRun?'':game.playerName;
-  renderRankingRows($('ranking-rows'),rows,playerName);
-  const place=rows.findIndex(([name])=>name===playerName)+1;
-  if(place)$('ranking-position').textContent='Sua posição: '+place+'º lugar';
+  const rows=rankingEntries();
+  const pending=globalRankingURL&&[...queuedRankingScores().values()].some(([name])=>name===game.playerName);
+  $('ranking-caption').textContent=rankingNote();
+  $('ranking-scroll').hidden=rows.length===0;
+  renderRankingRows($('ranking-rows'),rows,game.playerName);
+  const place=rows.findIndex(([name])=>name===game.playerName)+1;
+  $('ranking-position').textContent=pending?
+    (rankingConnection==='offline'?'Tempo aguardando conexão para envio.':'Enviando seu tempo…'):
+    place?'Sua posição: '+place+'º lugar':
+    globalRankingURL&&rankingConnection!=='online'?'':rows.length?'':'Conclua uma partida para entrar na classificação.';
 }
 
 function complete(){
+  if(game.finale)return;
   stopRunClock();
   recordRankingTime();
   gameAudio.chooseMusic('vitoria');
@@ -3307,18 +3379,16 @@ function complete(){
 function showResults(){
   const stats=[
     ['Materiais conferidos',game.inspected],
-    ['Materiais armazenados',game.testFrom>2?0:game.stored.size],
-    ['Materiais transferidos',game.testFrom>3?0:game.work.transferred],
-    ['Etiquetas contadas',game.testFrom>4?0:(game.work.kit.etiqueta?.quantity??0)],
+    ['Materiais armazenados',game.stored.size],
+    ['Materiais transferidos',game.work.transferred],
+    ['Etiquetas contadas',(game.work.kit.etiqueta?.quantity??0)],
     ['Ordem inspecionada',game.work.inspected?1:0],
-    ['Cones respolados',game.testFrom>6?0:game.work.cones.filter(length=>length===coneLength).length],
+    ['Cones respolados',game.work.cones.filter(length=>length===coneLength).length],
     ['Ordem liberada',1],
   ];
-  const visibleStats=game.testFrom?stats.filter(([,value])=>value>0):stats;
-  const rows=visibleStats.map(([label,value],i)=>'<div style="--stat:'+i+'"><dt>'+label+'</dt><dd>'+value+'</dd></div>').join('');
-  const designation=game.previewFinale||game.testFrom?'':'<div class="caps">Operação concluída · Almoxarifado SLMB</div>';
+  const rows=stats.map(([label,value],i)=>'<div style="--stat:'+i+'"><dt>'+label+'</dt><dd>'+value+'</dd></div>').join('');
   showModal('complete','Resultado da operação','<div class="finale-sparks" aria-hidden="true">'+makeFinaleSparks()+'</div>'+
-    '<header class="finale-heading">'+designation+'<h2>Parabéns pela <strong>produção!</strong></h2></header>'+
+    '<header class="finale-heading"><div class="caps">Operação concluída · Almoxarifado SLMB</div><h2>Parabéns pela <strong>produção!</strong></h2></header>'+
     '<div class="finale-stage"><div id="finale-stage-view" class="finale-stage-view" aria-hidden="true"></div>'+
     '<section class="finale-ranking" aria-labelledby="ranking-title"><h3 id="ranking-title">Ranking</h3>'+
     '<p id="ranking-caption" class="ranking-caption"></p>'+
@@ -3331,7 +3401,7 @@ function showResults(){
     '<button id="again">Reiniciar o jogo</button><button id="main-menu" class="quiet">Menu principal</button></div></div>');
   fillFinaleRanking();
   observeFinaleStage();
-  $('again').onclick=()=>kickoff(game.playerName,game.testRun);
+  $('again').onclick=()=>kickoff(game.playerName);
   $('main-menu').onclick=returnToMainMenu;
 }
 
@@ -3627,7 +3697,7 @@ function newJack(){
   };
 }
 function newGame(){
-  return {stock:[],accepted:[],work:null,playerName:'',testRun:false,running:false,phase:0,mode:'walk',clock:{elapsed:0,since:null},finale:null,testFrom:0,inspected:0,inspect:0,inspectCamera:false,cargo:null,rejected:false,stored:new Set(),
+  return {stock:[],accepted:[],work:null,playerName:'',running:false,phase:0,mode:'walk',clock:{elapsed:0,since:null},finale:null,inspected:0,inspect:0,inspectCamera:false,cargo:null,rejected:false,stored:new Set(),
     jack:newJack(),fork:{x:forkHome[0],z:forkHome[1],yaw:forkYaw,lift:0,target:0},
     vx:0,vz:0,speed:0,drive:0,steer:0,dropStart:0,receivingTime:0,dockHold:0,
     retries:names.map(()=>0),elapsed:0,mezzExplore:false,climbing:false,elevationGoal:0};
@@ -3719,6 +3789,7 @@ function returnToMainMenu(){
   modal.setAttribute('aria-label','Operação Almoxarifado');
   modal.replaceChildren(mainMenuContent);
   fillIntroRanking();
+  scheduleRankingSync();
   overlay.scrollTop=0;
   screen.classList.add('intro-preview');
   introOrbitStart=null;
@@ -3730,7 +3801,7 @@ function returnToMainMenu(){
   queueFrame();
   (startButton.disabled?playerNameInput:startButton).focus({preventScroll:true});
 }
-function kickoff(playerName='',testRun=false){
+function kickoff(playerName=''){
   clearFinaleStage();
   if(modalKind==='intro')mainMenuContent.append(...$('modal').childNodes);
   gameAudio.chooseMusic('turno');
@@ -3739,7 +3810,7 @@ function kickoff(playerName='',testRun=false){
   lastDraw=-Infinity;
   queueFrame();
   $('finale-portraits').hidden=true;
-  game={...newGame(),...newShipment(),playerName,testRun};
+  game={...newGame(),...newShipment(),playerName};
   game.work=newWork(game.stock);
   game.running=true;
   resetPhase(0);
@@ -4941,55 +5012,6 @@ $('interact').addEventListener('pointerdown',event=>{
 $('interact').onclick=interact;
 $('pause').onclick=pause;
 $('doc').onclick=documentView;
-// Temporary mission selector. Remove this function and its boot call to retire it.
-function installMissionTesting(){
-  if(location.protocol!=='file:'&&new URLSearchParams(location.search).get('teste')!=='1')return;
-  $('intro-ranking').insertAdjacentHTML('afterend','<div class="actions"><button id="preview-finale">Ver cena final</button></div>');
-  $('preview-finale').onclick=()=>launchWhenReady(()=>{
-    kickoff('',true);
-    resetPhase(7);
-    game.previewFinale=true;
-    game.inspected=game.stock.length;
-    game.rejected=true;
-    game.stored=new Set(game.accepted);
-    game.work.transferred=game.work.items.length;
-    game.work.kit=Object.fromEntries(game.work.items.map(item=>[item.kind,{code:item.code,quantity:item.required}]));
-    game.work.kit.linha.quantity=orderCounts.linha+rewindCones;
-    game.work.inspected=true;
-    game.work.cones.fill(coneLength);
-    game.clock.elapsed=272000;
-    game.clock.since=null;
-    complete();
-  });
-  $('intro-ranking').insertAdjacentHTML('afterend',
-    '<details class="test-missions"><summary>Selecionar missão para teste</summary><div>'+
-    names.map((name,phase)=>'<button type="button" data-test-mission="'+phase+'">'+(phase+1)+' · '+name+'</button>').join('')+'</div></details>');
-  $('modal').querySelectorAll('[data-test-mission]').forEach(button=>{
-    button.onclick=()=>launchWhenReady(()=>{
-      const phase=Number(button.dataset.testMission);
-      kickoff('',true);
-      resetPhase(phase);
-      game.testFrom=phase;
-      if(phase>=2)game.rejected=true;
-      if(phase>=3)game.stored=new Set(game.accepted);
-      if(phase>=4){
-        game.work.hasOT=true;
-        game.work.transferred=game.work.items.length;
-      }
-      if(phase>=5){
-        game.work.separated=game.work.items.length;
-        game.work.kit=Object.fromEntries(game.work.items.map(item=>[item.kind,{code:item.code,quantity:item.required}]));
-        game.work.labels=game.work.kit.etiqueta.quantity;
-        game.work.stage=['inspect','rewind','release'][phase-5];
-      }
-      if(phase===7){
-        game.work.cones.fill(coneLength);
-        game.work.kit.linha.quantity=orderCounts.linha+rewindCones;
-      }
-    });
-  });
-}
-
 startOperation=kickoff;
 $('expand-ranking').onclick=event=>{
   const button=event.currentTarget;
@@ -4999,9 +5021,14 @@ $('expand-ranking').onclick=event=>{
 };
 addEventListener('storage',event=>{
   if(modalKind==='intro'&&(event.key===null||event.key.startsWith(rankingPrefix)))fillIntroRanking();
+  if(event.key?.startsWith(pendingRankingPrefix)&&event.newValue!==null)scheduleRankingSync();
+});
+addEventListener('online',scheduleRankingSync);
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden&&(modalKind==='intro'||modalKind==='complete'))scheduleRankingSync();
 });
 fillIntroRanking();
-installMissionTesting();
+scheduleRankingSync();
 await yieldToScreen();
 const sceneStages=[
   [floorFoundation,entranceFence,office,consoleTables,windingMachines,inspection,inspectionOrderCages],
