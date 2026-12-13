@@ -539,6 +539,7 @@ const inbound={
   ],
 };
 inbound.rear={x:.99,z:inbound.back+2.32,width:2.62};
+const pickingOpeningLeft=inbound.picking.x-inbound.picking.width/2;
 const inboundFrontCrossings=[
   {gate:inbound.main, count:7, spacing:.42, stripeWidth:.24, depth:.79},
   {gate:inbound.picking, count:6, spacing:.30, stripeWidth:.17, depth:.61},
@@ -2093,9 +2094,9 @@ function inboundBoundaries(){
   }
   const {left,right,main,picking:pick,rear}=inbound;
   const glassX=conferenceGlass.end[0];
-  function outwardGate(gate,leftEdge,rightEdge){
-    gateSides(gate,leftEdge,rightEdge,true);
+  function outwardGate(gate,leftLeafOnly=false){
     const leaves=outwardGateLeaves(gate);
+    if(leftLeafOnly)leaves.pop();
     for(const [hinge,tip] of leaves){
       leaf(hinge,tip,1.64,green,net);
       for(const y of [.35,1.35])box(hinge[0],y,hinge[1],.077,.091,.086,green);
@@ -2105,8 +2106,10 @@ function inboundBoundaries(){
     const noticeYaw=Math.atan2(noticeHinge[1]-noticeTip[1],noticeTip[0]-noticeHinge[0]);
     flatSign(noticeCenter[0],1.33,noticeCenter[1]-.029,.30,.23,sign.gateNotice,noticeYaw);
   }
-  outwardGate(main,glassX,1.79);
-  outwardGate(pick,1.79,right);
+  gateSides(main,glassX,1.79,true);
+  outwardGate(main);
+  fence([1.79,pick.z],[pickingOpeningLeft,pick.z],true);
+  outwardGate(pick,true);
   fence([1.79,main.z],[1.79,pick.z],true);
 
   gateSides(rear,left,right,false);
@@ -2763,7 +2766,7 @@ function workItem(){
 function workObjective(){
   const work=game.work;
   if(game.phase===3){
-    if(game.mode==='fork')return {title:'Estacione e desça',detail:'Desça da empilhadeira para entregar a NF ao assistente.'};
+    if(game.mode==='fork')return {title:'Estacione e desligue',detail:'Desligue a empilhadeira para seguir a pé e entregar a NF ao assistente.'};
     if(!work.hasOT)return {title:'Entregue a NF ao assistente',detail:'Mesa do assistente administrativo do Inbound.',point:workstations.inbound,button:'Entregar NF e receber OT',run:receiveOT};
     const item=workItem();
     const stop=pickingStops[item.kind];
@@ -3916,8 +3919,8 @@ function mountFork(){
   teleport(f.x,f.z,f.yaw);
   game.mode='fork';
 }
-function leaveFork(){
-  if(game.cargo!==null){toast('Armazene a caixa antes de deixar a empilhadeira');return;}
+function parkFork(){
+  if(game.cargo!==null){toast('Armazene a caixa antes de desligar a empilhadeira');return;}
   const {x,z,yaw}=player;
   Object.assign(game.fork,{x,z,yaw,target:0});
   const exits=[[.76,0],[-.76,0],[0,-1.02]];
@@ -3929,7 +3932,7 @@ function leaveFork(){
       return;
     }
   }
-  toast('Estacione num ponto com espaço para descer');
+  toast('Estacione onde houver espaço para seguir a pé');
 }
 function climb(){
   if(game.cargo===null){toast('Pegue uma caixa para armazenar');return;}
@@ -3996,7 +3999,7 @@ function action(){
   }
   if(game.phase===1&&near(checked[game.inspect],1.8))return [`Abrir caixa ${game.inspect+1}`,inspect];
   if(game.phase>=3&&game.phase<names.length){
-    if(game.mode==='fork')return game.speed<.20&&game.fork.lift<.20?['Estacionar e descer',leaveFork]:null;
+    if(game.mode==='fork')return game.speed<.20&&game.fork.lift<.20?['Estacionar e desligar',parkFork]:null;
     if(game.climbing||player.elevation>.13)return null;
     const objective=workObjective();
     if(objective.point&&near(objective.point,.88))return [objective.button,objective.run];
@@ -4023,7 +4026,7 @@ function action(){
       return [`Pegar ${game.stock[index].name.toLowerCase()}`,()=>load(index)];
     }
     if(game.mode==='walk'&&near([game.fork.x,game.fork.z],1.36))return ['Operar empilhadeira',mountFork];
-    if(game.mode==='fork'&&Math.abs(game.speed)<.2&&game.fork.lift<.2)return ['Estacionar e descer',leaveFork];
+    if(game.mode==='fork'&&Math.abs(game.speed)<.2&&game.fork.lift<.2)return ['Estacionar e desligar',parkFork];
   }
   return null;
 }
@@ -4466,7 +4469,7 @@ function updateHud(vp,path){
     title=active?`Guarde em ${address(active.row,active.number)}`:'Pegue uma caixa liberada';
     detail=active?`${active.name} · ${active.method}`:'Consulte a NF para localizar o endereço de destino.';
     if(game.mode==='fork'){
-      if(!active)detail='Carregue o fio ou estacione e desça.';
+      if(!active)detail='Carregue o fio ou estacione e desligue a empilhadeira.';
       else if(game.fork.target>0&&game.fork.lift<4.45)detail='Elevando os garfos. Aguarde para selecionar o endereço.';
       else if(compactDevice)detail+=' · Use as setas laterais para virar.';
     }
@@ -4616,7 +4619,9 @@ function paintMap(path){
     gateLine({x:-4.40,z:0,width:1.94},-5.43,8.53);
     if(!mapOverview)label('ENTRADA',-4.39,-1.15,'#d6e4eb',8);
     gateLine(inbound.main,-9.53,1.79);
-    gateLine(inbound.picking,1.79,8.65);
+    const pickingGateZ=inbound.picking.z;
+    line([[1.79,pickingGateZ],[pickingOpeningLeft,pickingGateZ]],'#718891',1.35);
+    line([[pickingOpeningLeft,pickingGateZ],[inbound.right,pickingGateZ]],'#d3e7db',1.15);
     if(inboundView||mapOverview){
       label('INBOUND',.35,45.5,'#d6e6f0',9);
       for(const rack of inbound.rows){
