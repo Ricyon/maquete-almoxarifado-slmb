@@ -13,6 +13,7 @@
 @media(pointer:coarse),(max-width:700px){#hud{padding-top:max(10px,env(safe-area-inset-top));padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}#interact{font-size:.88rem;padding-inline:.65rem}#interact kbd,#doc kbd{display:none}.inspect .modal{max-height:64dvh;overflow:auto}}
 @media(max-width:420px){.inspect .document dd{font-size:.79rem}}
 #screen{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+#hud button,#overlay button,#overlay input{touch-action:manipulation}
 #touch,#touch button{touch-action:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
 #touch button:active{background:#435851;border-color:var(--amber)}
 #stability-label{font-weight:650}#meter{transition:background .15s}
@@ -29,7 +30,7 @@
 .work-line p{font-size:.83rem;margin-top:3px;overflow-wrap:anywhere}.work-done{color:#89d8a4;font-weight:800}
 .work-note{margin-top:12px}.work-choices span{display:block;font-size:.84rem;margin-top:3px;overflow-wrap:anywhere}
 .work-form{display:grid;gap:9px;margin-top:14px}.work-form label:not(.check-row){font-weight:650;font-size:.91rem}
-.work-form input[type=number]{width:100%;margin-top:5px;display:block;background:#121b19;border:1px solid #647771;border-radius:6px;color:inherit;font:inherit;padding:.52rem .68rem}
+.work-form input[type=number]{width:100%;margin-top:5px;display:block;background:#121b19;border:1px solid #647771;border-radius:6px;color:inherit;font:inherit;font-size:max(16px,1em);padding:.52rem .68rem}
 .work-form input:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
 .work-form .check-row{display:grid;grid-template-columns:1.3rem 1fr;align-items:start;cursor:pointer;gap:9px}
 .check-row input{accent-color:#83cda9;width:1.07rem;height:1.07rem;margin:.2rem 0 0}.check-data{display:grid;gap:2px;font-size:.82rem;color:#ccd9d3}
@@ -210,7 +211,7 @@ html,body{overscroll-behavior:none}
       <button data-key="Space" hidden>Frear</button><button data-key="ShiftLeft">Andar rápido</button>
     </div>
   </div>
-  <div id="action"><button id="interact" hidden></button></div>
+  <div id="action"><button id="interact" type="button" hidden><kbd>E</kbd> <span id="interact-label"></span></button></div>
 </div>
 <div id="overlay" class="intro">
   <section class="modal" id="modal" role="dialog" aria-modal="true" aria-label="Operação Almoxarifado">
@@ -2244,8 +2245,8 @@ async function initGL(){
   gl.clearColor(.190,.249,.266,1);
   gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
 }
-function drawModel(eye,vp,deckVisible,roofVisible){
-  if(!gl){drawSoftware(eye,vp,deckVisible,roofVisible);return;}
+function drawModel(eye,vp,deckVisible,roofVisible,point){
+  if(!gl){drawSoftware(eye,vp,deckVisible,roofVisible,point);return;}
   gl.viewport(0,0,canvas.width,canvas.height);
   if(game.running)gl.clearColor(.190,.249,.266,1);
   else gl.clearColor(9/255,21/255,23/255,1);
@@ -2258,7 +2259,7 @@ function drawModel(eye,vp,deckVisible,roofVisible){
   drawBatch('solid');
   if(deckVisible)drawBatch('mezz');
   if(roofVisible)drawBatch('overhead');
-  drawGameObjects();
+  drawGameObjects(point);
   // World-space batches must not inherit the last moving object's transform.
   gl.uniformMatrix4fv(pipeline.uniforms.model,false,identity);
   gl.enable(gl.BLEND);
@@ -2331,7 +2332,7 @@ function drawLabel(ctx,face,screen){
   ctx.drawImage(atlasCanvas,0,0);
   ctx.restore();
 }
-function drawSoftware(eye,vp,deck,roof){
+function drawSoftware(eye,vp,deck,roof,point){
   if(!graphics2d)return;
   const ctx=graphics2d, w=canvas.width,h=canvas.height;
   ctx.fillStyle='#374544';ctx.fillRect(0,0,w,h);
@@ -2342,7 +2343,7 @@ function drawSoftware(eye,vp,deck,roof){
   softwareBatch('glass');
   softwareBatch('mesh');
   if(deck)softwareBatch('mezzMesh');
-  drawGameObjects();
+  drawGameObjects(point);
   const depth=[vp[3],vp[7],vp[11]];
   const rowX=[vp[0],vp[4],vp[8]],rowY=[vp[1],vp[5],vp[9]];
   const offsetX=vp[12],offsetY=vp[13],offsetZ=vp[15];
@@ -3149,7 +3150,7 @@ function drawObjectMatrix(name,transform){
   gl.uniformMatrix4fv(pipeline.uniforms.model,false,transform);
   drawBatch(name);
 }
-function drawGameObjects(){
+function drawGameObjects(point){
   if(game.finale)drawManagers(performance.now());
   if(game.phase===0){
     const {x,z,yaw}=game.jack;
@@ -3224,16 +3225,13 @@ function drawGameObjects(){
     }
     if(game.phase===names.length)object('orderBag',releasePost.x+.39,.84,releasePost.z+.05,Math.PI/2);
   }
-  if(game.running&&game.phase<names.length){
-    const point=route()[0];
-    if(point){
-      object('guide',point[0],0,point[1]);
-      if(game.mode==='jack'&&!game.dropStart){
-        const {x,z}=game.jack, d=Math.hypot(point[0]-x,point[1]-z);
-        const yaw=Math.atan2(point[0]-x,point[1]-z);
-        for(let step=.78;step<Math.min(5,d-.3);step+=.68){
-          object('routeDash',x+Math.sin(yaw)*step,0,z+Math.cos(yaw)*step,yaw);
-        }
+  if(point){
+    object('guide',point[0],0,point[1]);
+    if(game.mode==='jack'&&!game.dropStart){
+      const {x,z}=game.jack, d=Math.hypot(point[0]-x,point[1]-z);
+      const yaw=Math.atan2(point[0]-x,point[1]-z);
+      for(let step=.78;step<Math.min(5,d-.3);step+=.68){
+        object('routeDash',x+Math.sin(yaw)*step,0,z+Math.cos(yaw)*step,yaw);
       }
     }
   }
@@ -3258,6 +3256,7 @@ function newGame(){
 let game=newGame(), modalKind='intro', currentAction=null, noticeTimer=0, visual={x:player.x,z:player.z,yaw:0,eye:1.65,pitch:player.pitch};
 let previousTime=0, lastDraw=0, loadAverage=0, quality=1, lastHud='', dragging=null, routeName='', routeIndex=0;
 const keys=new Set(), touchKeys=new Map();
+const touchButtons=[...$('touch').querySelectorAll('button')];
 let pointerSteer=0;
 const pressed=code=>keys.has(code)||touchKeys.has(code);
 const approach=(value,target,rate,dt)=>value+clamp(target-value,-rate*dt,rate*dt);
@@ -3271,10 +3270,15 @@ try {
 const runTime=seconds=>seconds.toFixed(1).replace('.',',')+' s';
 function clearInputs(){
   keys.clear();
+  for(const button of touchButtons){
+    const id=touchKeys.get(button.dataset.key);
+    if(id!==undefined&&button.hasPointerCapture(id))button.releasePointerCapture(id);
+    button.classList.remove('held');
+  }
   touchKeys.clear();
-  for(const button of $('touch').querySelectorAll('button.held'))button.classList.remove('held');
-  pointerSteer=0;
+  if(dragging&&canvas.hasPointerCapture(dragging.id))canvas.releasePointerCapture(dragging.id);
   dragging=null;
+  pointerSteer=0;
 }
 function clearMotion(){
   Object.assign(game,{vx:0,vz:0,speed:0,drive:0,steer:0});
@@ -3984,11 +3988,11 @@ function move(dt){
   }
 }
 
-function updateHud(vp){
+function updateHud(vp,path){
   if(modalKind)return;
   const elapsed=clockText();
   if($('run-clock').textContent!==elapsed)$('run-clock').textContent=elapsed;
-  const path=route(), point=path[0];
+  const point=path[0];
   const equipment=$('equipment'), stability=$('stability');
   const active=game.cargo===null?null:game.stock[game.cargo];
   let title='', detail='', note='';
@@ -4049,7 +4053,7 @@ function updateHud(vp){
     $('touch').querySelector('[data-key="ShiftLeft"]').textContent=driving?'Acelerar':'Andar rápido';
     $('progress').innerHTML=names.map((_,i)=>`<i class="${i<game.phase?'done':i===game.phase?'active':''}"></i>`).join('');
     $('interact').hidden=!currentAction;
-    if(currentAction)$('interact').innerHTML='<kbd>E</kbd> '+currentAction[0];
+    if(currentAction&&$('interact-label').textContent!==currentAction[0])$('interact-label').textContent=currentAction[0];
   }
   stability.hidden=game.mode!=='jack';
   if(!stability.hidden){
@@ -4218,7 +4222,7 @@ function paintMap(path){
   $('map-area').textContent=upstairs?'Mezanino':mapOverview?'Setor completo':inboundView?'Inbound':'Térreo';
 }
 const staticIntro=matchMedia('(pointer: coarse),(max-width:700px),(prefers-reduced-motion: reduce)');
-let introOrbitStart=null, frameQueued=false;
+let introOrbitStart=null, frameQueued=false, frameInterrupted=false, lastQualityChange=0;
 function introCamera(now){
   introOrbitStart??=now;
   const angle=-.91+Math.sin((now-introOrbitStart)*2*Math.PI/44000)*.14;
@@ -4229,12 +4233,49 @@ function introCamera(now){
   };
 }
 function queueFrame(){
-  if(frameQueued)return;
+  if(frameQueued||frameInterrupted)return;
   frameQueued=true;
   requestAnimationFrame(render);
 }
+function recoverOperation(error){
+  console.error(error);
+  frameInterrupted=true;
+  stopRunClock();
+  showModal('recovery','Interrupção da operação',
+    '<h2>A operação foi interrompida</h2><p>Você pode retomar de onde parou ou reiniciar esta missão.</p>'+
+    '<div class="actions"><button class="primary" id="recover">Retomar operação</button>'+
+    '<button id="recover-restart">Reiniciar missão</button></div>');
+  function resume(restart){
+    if(game.finale){showResults();}
+    else{
+      if(restart)resetPhase(game.phase);
+      closeModal();
+      startRunClock();
+    }
+    clearInputs();
+    clearMotion();
+    navCache=null;
+    previousTime=0;
+    frameInterrupted=false;
+    queueFrame();
+  }
+  $('recover').onclick=()=>resume(false);
+  $('recover-restart').hidden=Boolean(game.finale);
+  $('recover-restart').onclick=()=>resume(true);
+}
 function render(time){
   frameQueued=false;
+  if(frameInterrupted)return;
+  try{
+    drawFrame(time);
+  }catch(error){
+    if(game.running)recoverOperation(error);
+    else showStartupError(error);
+    return;
+  }
+  if(game.running||gl&&!staticIntro.matches)queueFrame();
+}
+function drawFrame(time){
   if(!game.running&&(!gl||staticIntro.matches)){
     screen.classList.remove('has-intro-view');
     return;
@@ -4289,24 +4330,36 @@ function render(time){
     target=add(eye,[Math.sin(visual.yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(visual.yaw)*Math.cos(pitch)]);
   }
   const vp=multiply(perspective(fov,w/h,.055,99),lookAt(eye,target));
-  const interval=!game.running?42:gl?0:52;
+  const path=game.running&&!modalKind?route():[];
+  const stillDialog=modalKind&&modalKind!=='rewind'&&!game.finale;
+  const interval=!game.running?42:stillDialog?100:gl?0:52;
   if(time-lastDraw>=interval){
     const measure=performance.now();
-    drawModel(eye,vp,true,roof);
+    drawModel(eye,vp,true,roof,path[0]);
     if(!game.running)screen.classList.add('has-intro-view');
     if(gl&&game.running&&!modalKind&&dt){
       loadAverage=loadAverage*.975+Math.max(dt, (performance.now()-measure)/1000)*.025;
-      if(loadAverage>.037&&quality>.68)quality=Math.max(.68,quality-.025);
-      if(loadAverage<.021&&quality<1)quality=Math.min(1,quality+.004);
+      if(time-lastQualityChange>400){
+        const nextQuality=loadAverage>.037?Math.max(.68,quality-.08):loadAverage<.021?Math.min(1,quality+.08):quality;
+        if(nextQuality!==quality){
+          quality=nextQuality;
+          lastQualityChange=time;
+        }
+      }
     }
     lastDraw=time;
   }
   if(game.finale)drawFinalePortraits(vp,time,width,height);
   currentAction=action();
-  updateHud(vp);
-  queueFrame();
+  updateHud(vp,path);
 }
-function interact(){action()?.[1]();}
+function interact(){
+  try{
+    action()?.[1]();
+  }catch(error){
+    recoverOperation(error);
+  }
+}
 const controls=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','ShiftLeft','ShiftRight','Space']);
 addEventListener('keydown',event=>{
   const {code}=event;
@@ -4326,6 +4379,7 @@ addEventListener('keydown',event=>{
 });
 addEventListener('keyup',event=>keys.delete(event.code));
 addEventListener('blur',clearInputs);
+addEventListener('pagehide',clearInputs);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInputs();});
 canvas.addEventListener('pointerdown',event=>{
   if(modalKind||dragging||event.button!==0)return;
@@ -4353,7 +4407,7 @@ screen.addEventListener('contextmenu',event=>event.preventDefault());
 for(const surface of [canvas,$('touch-move'),$('touch-pedals')]){
   surface.addEventListener('touchmove',event=>{if(!modalKind&&event.cancelable)event.preventDefault();},{passive:false});
 }
-$('touch').querySelectorAll('button').forEach(button=>{
+touchButtons.forEach(button=>{
   const code=button.dataset.key;
   const canLook=code==='KeyW'||code==='KeyS'||code==='ShiftLeft';
   let look=null;
@@ -4380,6 +4434,12 @@ $('touch').querySelectorAll('button').forEach(button=>{
       button.classList.remove('held');
     }
   };
+});
+$('interact').addEventListener('pointerdown',event=>{
+  if(event.pointerType!=='touch'||game.mode!=='walk'||!action())return;
+  // Stop the held movement so the player stays within reach until the tap completes.
+  clearInputs();
+  clearMotion();
 });
 $('interact').onclick=interact;
 $('pause').onclick=pause;
